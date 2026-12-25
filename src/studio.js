@@ -4,7 +4,7 @@ import {
   Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer, NeutralToneMapping,
 } from 'three';
 import { Vehicle } from './vehicle.js';
-import { detailView,views } from './config.js';
+import { detailView,views,isCockpit } from './config.js';
 import { guideSegments } from './annotations.js';
 import { Ground } from './ground.js';
 import { Occlusion } from './occlusion.js';
@@ -175,8 +175,8 @@ export class Studio {
     this.request();
     return true;
   }
-  inspect(zone,state) {
-    if(this.photo || this.immersive || zone===this.detailKey)return;
+  inspect(zone,state,direct=false) {
+    if(this.photo || this.immersive || (zone===this.detailKey&&!isCockpit(zone)))return;
     if(zone) {
       const {az,el,...pose}=detailView(zone,state);
       if(!this.detailKey) {
@@ -195,6 +195,11 @@ export class Studio {
       this.returnView=null;
     }
     this.detailKey=zone;
+    if(direct) {
+      Object.assign(this.current,this.target);
+      this.vehicle.pose(this.current);
+      this.renderer.shadowMap.needsUpdate=true;
+    }
     this.measurePending=true;
     this.request();
   }
@@ -273,7 +278,8 @@ export class Studio {
     // The automatic studio framing would otherwise move both tyre contacts.
     const fit = this.photo ? Math.max(1.38/h,2.24/w)
       : Math.max(extentY/Math.max(a.height,1), extentX/Math.max(a.width,1));
-    const close=s.span/Math.max(1,Math.min(a.width*.9,a.height*1.28));
+    const aspect=this.detailKey==='cockpit'?1.72:1.28;
+    const close=s.span/Math.max(1,Math.min(a.width*.9,a.height*aspect));
     const detail=this.photo?0:s.detail;
     const dist = (MathUtils.lerp(fit,close,detail)*h) / (2*Math.tan(radians(camera.fov*.5)));
     const look = new Vector3(-.045, (high ? .71 : .62) + .00035*lid, .0011*(left-right));
@@ -346,8 +352,19 @@ export class Studio {
   }
   pickRay() {
     const hits = this.ray.intersectObject(this.vehicle.root,true);
-    for (const {object} of hits) {
-      if (object.material.name === 'PLEXI_TRANSPARENT') continue;
+    for (const {object,point} of hits) {
+      if (!object.visible || object.material.name === 'PLEXI_TRANSPARENT') continue;
+      const {detail}=object.userData;
+      if(!this.photo&&!this.immersive&&(!this.detailKey||isCockpit(this.detailKey))) {
+        const bars=detail==='Handlebar'||detail==='Mirrors'||detail==='Instrument'||
+          object.name==='BaseFrame035'||(object.name==='BaseFrame024'&&point.y>.92);
+        if(bars) {
+          if(!this.detailKey)return 'cockpit';
+          const target=Math.abs(point.z)<.13?'display':point.z>0?'controls-left':'controls-right';
+          return target===this.detailKey?'cockpit':target;
+        }
+        if(isCockpit(this.detailKey))return null;
+      }
       if(this.detailKey)return object.material.userData.zone || null;
       for (let o=object; o; o=o.parent) if (o.userData.joint) return o.userData.joint;
       return object.material.userData.zone || null;

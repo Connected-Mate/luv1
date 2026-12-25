@@ -59,6 +59,25 @@ test('La rotation tient compte des courbes et la direction suit la tangente de l
   }
 });
 
+test('Au guidon le LCD suit la distance des pneus et la vue libre reste partageable',()=>{
+  const d=new Director();
+  d.switchTo('cockpit',true);d.tick(1.2,0);
+  const levels=new Set();
+  for(let i=0;i<100;i++){
+    const m=i*LENGTH/100,velocity=track.speedKmh(m);
+    near(velocity,track.speedKmh(m-LENGTH));
+    near(velocity,3.6*SPEED*(track.travel(m+.5)-track.travel(m-.5)));
+    levels.add(Math.round(velocity));
+  }
+  assert.ok(levels.size>1);
+  d.drag(.08,.02,1.14);
+  const url=rideLink(new URL('https://example.org/'),{director:d,speed:.25,time:1.2,playing:false});
+  const target={director:new Director()};
+  restoreRide(new URL(url),target);
+  assert.equal(target.director.mode,'orbit');
+  for(const k of Object.keys(d.current))near(target.director.current[k],d.current[k],1e-5);
+});
+
 test('La caméra fait le tour en trente secondes et cadre la roue dans une flaque',()=>{
   const d=new Director();
   let prev=d.tick(0,0),sweep=0;

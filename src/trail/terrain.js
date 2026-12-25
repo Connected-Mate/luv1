@@ -154,7 +154,7 @@ const fragment=field+atmosphere+trail+`
     if(puddle>.01) {
       vec2 texcoord=gl_FragCoord.xy/screen;
       vec2 offset=(mat3(viewMatrix)*rip).xy*.13;
-      vec4 bike=textureLod(mirror,texcoord+offset,.61+abs(wave)*1.45);
+      vec4 bike=screen.x>0.?textureLod(mirror,texcoord+offset,.61+abs(wave)*1.45):vec4(0.);
       vec3 reflection=sky*(1.-bike.a)+bike.rgb;
       ambient=mix(ambient,reflection,puddle);
       glaze=mix(glaze,.156+.68*fres,puddle);

@@ -5,6 +5,7 @@ import {
 import {FRONT,REAR,TAU,random,mix} from './track.js';
 import {sunlight} from './world.js';
 import {projection} from './projection.js';
+import {display,updateDisplay} from '../detail/instruments.js';
 
 const forkAxis=new Vector3(.43,.903,0).normalize(),longAxis=new Vector3(1,0,0);
 const rearArm=new Set(['BaseFrame025','BaseFrame031','BaseFrame032','BaseFrame033',
@@ -17,13 +18,14 @@ const spokes=new Map([
   ['BaseFrame045',0],['BaseFrame046',0],['BaseFrame047',0],
   ['BaseFrame048',0],['BaseFrame055',0],
 ]);
-function separate(mesh) {
+function separate(mesh,height) {
   const geo=mesh.geometry,idx=geo.index.array,pos=geo.attributes.position;
   const e=mesh.matrixWorld.elements,faces=[[],[]];
-  const x=i=>pos.getX(i)*e[0]+pos.getY(i)*e[4]+pos.getZ(i)*e[8]+e[12];
+  const axis=height?1:0;
+  const side=i=>pos.getX(i)*e[axis]+pos.getY(i)*e[4+axis]+pos.getZ(i)*e[8+axis]+e[12+axis]-(height||0);
   for(let n=0;n<idx.length;n+=3){
     const a=idx[n],b=idx[n+1],c=idx[n+2];
-    faces[+(x(a)+x(b)+x(c)>0)].push(a,b,c);
+    faces[+(side(a)+side(b)+side(c)>0)].push(a,b,c);
   }
   return faces.map(indices=>{
     const g=new BufferGeometry();
@@ -138,19 +140,22 @@ export function runningGear(studio,world) {
     rollers[i].add(mud);
     clods.push(mud);
   }
-  function attach(mesh,g,hub,spins) {
+  let instrument;
+  function attach(mesh,g,hub,spins,bar=false) {
     const source=mesh.material;
-    const mat=source.clone();
+    // Give the ride its own screen. Pausing or quitting cannot leak the
+    // moving readout back into a studio screenshot or Quick Look export.
+    const mat=source.name==='LCD'?(instrument=display(studio.config.light)):source.clone();
     const pose=mesh.matrixWorld.clone();
-    clay(mat,source,pose,world,spins);
+    if(mat!==instrument && source.name!=='Rear glass')clay(mat,source,pose,world,spins);
     matList.push(mat);
     const copy=new Mesh(g,mat);
     copy.name=mesh.name;
     copy.matrixAutoUpdate=false;
     copy.matrix.copy(pose);
     copy.receiveShadow=mesh.receiveShadow;
-    const fork=([6,7,8,9].includes(mesh.userData.source) && mesh.name!=='CrossFork007_1')
-      || mesh.name==='BaseFrame023' || mesh.name==='BaseFrame035';
+    const fork=bar||([6,7,8,9].includes(mesh.userData.source) && mesh.name!=='CrossFork007_1')
+      || ['Handlebar','Mirrors','Instrument'].includes(mesh.userData.detail) || mesh.name==='BaseFrame035';
     const group=hub!==undefined?(spins?rollers:supports)[hub]:
       fork?steering:rearArm.has(mesh.name)?arm:body;
     const pivot=hub===undefined?group.position:new Vector3(axles[hub],radius,0);
@@ -163,7 +168,13 @@ export function runningGear(studio,world) {
   try {
     vehicle.root.traverseVisible(mesh=>{
       if(!mesh.isMesh)return;
-      if([10,11].includes(mesh.userData.source) || mesh.material.name==='Brake discs'){
+      if(mesh.name==='BaseFrame024' || mesh.name==='BaseFrame052'){
+        // The post and steel bar share their GLB materials with the pegs
+        // and axle fasteners. Only the upper islands steer with the fork.
+        separate(mesh,mesh.name==='BaseFrame024'?.86:.95).forEach((g,i)=>{
+          own.push(g);attach(mesh,g,undefined,false,i===1);
+        });
+      } else if([10,11].includes(mesh.userData.source) || mesh.material.name==='Brake discs'){
         separate(mesh).forEach((g,i)=>{own.push(g);attach(mesh,g,i,true);});
       } else {
         const hub=spokes.get(mesh.name);
@@ -175,6 +186,7 @@ export function runningGear(studio,world) {
   const shadows=[body,steering,arm,...supports,...rollers].map(projection).filter(Boolean);
   function move(pose,metres) {
     const {front,rear,lean,yaw,pitch,heave,steer}=pose;
+    if(instrument)updateDisplay(instrument,studio.config.light,world.track.speedKmh(metres));
     root.rotation.y=yaw;
     body.rotation.set(lean,0,mix((rear-front)/(REAR-FRONT),pitch,.59),'XZY');
     body.position.y=mix((front+rear)*.5,heave,.59);
@@ -190,6 +202,7 @@ export function runningGear(studio,world) {
     }
   }
   function dispose() {
+    instrument?.map.dispose();
     for(const g of own)g.dispose();
     for(const m of matList)m.dispose();
     for(const o of shadows){o.geometry.dispose();o.material.dispose();}

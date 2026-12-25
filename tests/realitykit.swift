@@ -14,12 +14,20 @@ func checkDefaultFile(_ url: URL) async throws {
     // Bootstrap the RealityKit engine on the main actor before loading its catalog.
     let original = try await Entity(contentsOf: url)
     let size = original.visualBounds(relativeTo: nil).extents
-    guard abs(size.x - 2.14) < 0.01, abs(size.y - 1.27) < 0.01, abs(size.z - 0.76) < 0.01 else {
+    guard abs(size.x - 2.14) < 0.01, abs(size.y - 1.294) < 0.01, abs(size.z - 0.836) < 0.01 else {
         throw Failure.wrongGeometry("Dimensions initiales de la version standard")
     }
     let catalog = try await Entity.ConfigurationCatalog(from: url)
     let sets = catalog.configurationSets
     let english = sets["Left_door"] != nil
+    let mirrors = english ? "Mirrors" : "Retroviseurs"
+    let off = english ? "Off" : "Sans"
+    guard sets[mirrors]?.configurations[off] != nil else { throw Failure.missingChoice(mirrors) }
+    let bare = try await Entity(from: catalog, configurations: [mirrors: off])
+    let narrow = bare.visualBounds(relativeTo: nil).extents
+    guard abs(narrow.z - 0.764) < 0.012, abs(narrow.y - 1.27) < 0.01 else {
+        throw Failure.wrongGeometry("Gabarit sans rétroviseurs")
+    }
     let hinges = english ? ["Left_door", "Right_door", "Hatch"] : ["Porte_gauche", "Porte_droite", "Trappe"]
     let poses = english ? ["Closed", "Half_open", "Open"] : ["Fermee", "Mi_ouverte", "Ouverte"]
     for name in hinges {
@@ -36,10 +44,10 @@ func checkDefaultFile(_ url: URL) async throws {
     ])
     let midway = try await Entity(from: catalog, configurations: english ? [
         "Left_door": "Half_open", "Right_door": "Half_open", "Hatch": "Half_open",
-        "Panels": "Carmine", "Windscreen": "Off", "Grab_handle": "Off", "Lights": "Off"
+        "Panels": "Carmine", "Windscreen": "Off", "Grab_handle": "Off", "Lights": "Off", "Mirrors": "Off"
     ] : [
         "Porte_gauche": "Mi_ouverte", "Porte_droite": "Mi_ouverte", "Trappe": "Mi_ouverte",
-        "Panneaux": "Carmin", "Pare_brise": "Sans", "Poignee_passager": "Sans", "Feux": "Arret"
+        "Panneaux": "Carmin", "Pare_brise": "Sans", "Poignee_passager": "Sans", "Feux": "Arret", "Retroviseurs": "Sans"
     ])
     // RealityKit measures transformed bounding boxes. At intermediate angles these
     // are larger than the exact vertex bounds in the studio.
@@ -48,7 +56,7 @@ func checkDefaultFile(_ url: URL) async throws {
     guard abs(wide.z - 1.66) < 0.02, size.z < partial.z, partial.z < wide.z, partial.y < size.y else {
         throw Failure.wrongGeometry("Ouvertures et retrait du pare-brise")
     }
-    print("RealityKit a vérifié \(sets.count) groupes, les trois positions et le retrait du pare-brise.")
+    print("RealityKit a vérifié \(sets.count) groupes, les trois positions et le retrait des rétroviseurs et du pare-brise.")
 }
 
 do {

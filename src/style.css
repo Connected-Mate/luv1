@@ -160,7 +160,11 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; background:var(--
 .views { gap:8px }
 .views button { display:grid; justify-items:center; font-size:12px; height:84px; border-radius:12px; padding:4px 3px 9px; gap:3px }
 .views button[aria-pressed=true] { background:#ffffff7d; box-shadow:0 0 0 1px #2224 }
-.views canvas { display:block; width:88px; height:54px }
+.views canvas { display:block; width:88px; height:54px; object-fit:contain; border-radius:8px }
+.in-cockpit button { align-items:center; min-width:54px }
+.in-cockpit .glyph { margin:auto 8px; width:21px; height:21px }
+.in-cockpit button[data-act] { grid-template-rows:1fr auto }
+.in-cockpit button[aria-pressed=true] { background:white; box-shadow:inset 0 0 0 1px #2227 }
 #drawer, dialog { color:var(--ink); background:var(--paper); border:1px solid #1515100c; border-radius:26px; box-shadow:0 20px 70px #17171414, 0 3px 12px #17171405 }
 #drawer { position:absolute; top:calc(var(--top) + 75px); right:var(--edge); bottom:calc(var(--foot) + 10px); width:var(--panel); z-index:5; display:flex; flex-direction:column; overflow:hidden; height:fit-content; max-height:calc(100dvh - var(--top) - var(--foot) - 85px); animation:drawer .3s ease }
 @keyframes drawer { from { opacity:0;transform:translateX(12px) } }
@@ -301,7 +305,9 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   .switches .joint:only-of-type { grid-column:1/-1; width:min(204px,65vw); justify-self:center }
   .switches { row-gap:6px }
   .views { gap:2px }
-  .views canvas { width:min(13.45vw,76px); height:min(9.6vw,52px) }
+  .views canvas { width:min(11.45vw,76px); height:min(9.6vw,52px) }
+  .in-cockpit canvas { width:min(15.7vw,76px) }
+  .in-cockpit button { min-width:43px }
   .views button { font-size:clamp(9px,2.4vw,11px); height:auto; padding:4px 2px 7px; white-space:nowrap;letter-spacing:-.04em }
   #drawer { top:auto; bottom:0; left:0; right:0; width:100%; max-height:49dvh; border-radius:24px 24px 0 0; animation:appear .23s ease; padding-bottom:env(safe-area-inset-bottom) }
   .drawer-header { padding:20px 24px 16px }
@@ -517,6 +523,7 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
 #ride-tray #ride-cameras button {justify-content:flex-start;padding:0 12px;font-size:13px;border-radius:17px}
 #ride-tray #ride-cameras button[aria-pressed=true] {color:#151815;background:#fff}
 #ride-cameras .glyph+.glyph {width:16px;margin-left:auto}
+#ride-cameras [data-lens=cockpit] {grid-column:1/-1}
 .ride-clean #ride-tray {padding:0;left:auto;right:var(--edge);transform:none;opacity:.5}
 .ride-clean #ride-tray > :not(#ride-clean) {display:none}
 .ride-clean #ride-tray:has(:focus-visible) {opacity:1}

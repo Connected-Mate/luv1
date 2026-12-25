@@ -4,6 +4,12 @@
 
 Configurateur indépendant de la moto électrique à coffre central de 120 L. La page affiche directement la moto. On peut la faire pivoter, zoomer et toucher les pièces. Les deux portes standard et la trappe disposent chacune d’un curseur d’ouverture. La fiche technique recalcule l’encombrement de la maquette avec les accessoires montés.
 
+## Au guidon
+
+Touchez le guidon de la moto ou ouvrez **Vues → Guidon**. Passez du [guidon complet](https://connected-mate.github.io/luv1/?lang=fr&view=cockpit) au [compteur](https://connected-mate.github.io/luv1/?lang=fr&view=display), au [commodo gauche](https://connected-mate.github.io/luv1/?lang=fr&view=controls-left) ou au [commodo droit](https://connected-mate.github.io/luv1/?lang=fr&view=controls-right). Chaque cadrage reste orientable et partageable. **Retour** retrouve la configuration précédente, y compris les ouvertures.
+
+Lancez **Balade** depuis l’un de ces cadrages pour [voir le chemin au guidon](https://connected-mate.github.io/luv1/?lang=fr&mode=ride&lens=cockpit#v1.h7.ia). La vitesse affichée suit la distance parcourue par les pneus. Le ralenti conserve cette vitesse simulée. Les rétroviseurs reflètent en direct le chemin derrière la moto. On peut les retirer dans **Équipement → Avant et roues** et dans le fichier Apple.
+
 ## Examiner une finition
 
 1. Touchez une pastille pour changer la couleur. La pastille multicolore ouvre le nuancier et la liste des pièces.
@@ -32,6 +38,8 @@ La conduite sans pilote est une mise en scène 3D. Elle ne représente aucune fo
 
 ## English quick start
 
+Tap the handlebars or open **Views → Cockpit**. Inspect the [handlebars](https://connected-mate.github.io/luv1/?lang=en&view=cockpit), [LCD](https://connected-mate.github.io/luv1/?lang=en&view=display) or either switch cluster. Select **Ride** from there for a [rider’s view](https://connected-mate.github.io/luv1/?lang=en&mode=ride&lens=cockpit#v1.h7.ia) with live rear views. The reconstructed LCD shows simulated speed and an illustrative battery level.
+
 Drag to rotate, pinch or scroll to zoom. Select the multicolour swatch, choose a part and tap the magnifier to inspect its finish. The temporary inspection pose does not alter the saved configuration. Use **Openings** to position each door and the hatch. The ruler shows the dimensions of your build.
 
 Select **Ride** to watch your build move along a muddy forest trail. Use **Cinema** for camera angles, drag for a free orbit, or open the [rear wheel in slow motion](https://connected-mate.github.io/luv1/?mode=ride&lang=en&lens=wheel&rate=0.25&at=8.35#v1.h7.ia). Tap **1×** for half or quarter speed and the speaker to enable sound. Share a moment or save a still image. **Studio** brings back the clean bike and your door settings. The riderless sequence is a visual simulation. It makes no claim about autonomous driving or real-world performance.
@@ -44,13 +52,15 @@ Choose **View in AR** on a compatible phone. In Safari, use **Place at full size
 
 Les géométries sont conservées en mètres avec les pivots et pistes de rotation fournis. Le mouvement de la trappe ajourée, sans piste propre, reprend la course de la trappe pleine sur son pivot. Les poches suivent l’angle de la porte. L’éclairage, les matériaux et les teintes libres sont des choix de visualisation. Les combinaisons proposées ne garantissent pas la disponibilité commerciale.
 
+Le guidon central et sa potence viennent de la maquette ANY. Les [pièces détaillées](src/detail/) remplacent les commandes simplifiées. La [vue du conducteur](https://www.datocms-assets.com/196652/1776068846-cha04930.jpg), le [détail des commandes](https://www.datocms-assets.com/196652/1775747384-cha03855.jpg) et la [vue de face](https://www.datocms-assets.com/196652/1775744605-cha04821.jpg) ont servi de références. L’écran LCD, les symboles et les cotes des pièces ajoutées sont reconstitués. La charge illustrée de 64 % ne provient d’aucune batterie connectée. Le fichier USDZ montre la moto à l’arrêt. Les coutures suivent la géométrie de la selle et de la trappe.
+
 Le studio combine la lumière de [Studio Small 09 de Sergej Majboroda](https://polyhaven.com/a/studio_small_09), diffusé par Poly Haven sous [CC0](https://polyhaven.com/license), et des sources simulées. Les ombres de proximité suivent les éléments mobiles. La selle, les tissus, la peinture et les pneus utilisent des microreliefs à l’échelle de la maquette.
 
 La balade combine les relevés [Brown Mud 03](https://polyhaven.com/a/brown_mud_03) et [Muddy Tracks](https://polyhaven.com/a/muddy_tracks) avec la lumière de [Misty Pines](https://polyhaven.com/a/misty_pines). Le sol, la position des roues, les éclaboussures et le son partagent les mêmes mesures de hauteur. Les traces et les reflets dans les flaques sont calculés dans le navigateur. Les maillages simplifiés servent uniquement aux ombres et aux reflets. Les bruitages ont été créés avec Sound, montés en boucles puis mixés à la lecture. Voir les [crédits du décor](licenses/Forest.txt).
 
 Sur les appareils WebXR qui proposent [l’estimation de la lumière ambiante](https://www.w3.org/TR/webxr-lighting-estimation-1/), les ombres et la couleur de la lumière s’adaptent à la pièce. Quand l’appareil fournit aussi les reflets, le studio ajuste leur netteté selon la finition de chaque pièce. Ces calculs restent sur le téléphone. Si ces données manquent, la moto conserve son éclairage de studio. Le fichier USDZ emporte les textures de relief, les finitions et les variantes. Le système Apple applique son propre éclairage.
 
-La [fiche constructeur de décembre 2026](https://www.datocms-assets.com/196652/1796986174-any_luv1_specsheet_december_2026_v4-1_print.png) indique 220 × 72 × 127 cm. La maquette par défaut mesure environ 214 × 76 × 127 cm. Le studio conserve la géométrie publiée sans la déformer. Les mesures de la maquette et l’affichage en réalité augmentée sont indicatifs. Le modèle de série peut évoluer.
+La [fiche constructeur de décembre 2026](https://www.datocms-assets.com/196652/1796986174-any_luv1_specsheet_december_2026_v4-1_print.png) indique 220 × 72 × 127 cm hors rétroviseurs. La maquette par défaut mesure environ 214 × 84 × 129 cm avec les rétroviseurs, 214 × 76 × 127 cm sans. Les mesures de la maquette et l’affichage en réalité augmentée sont indicatifs. Le modèle de série peut évoluer.
 
 ## Développement
 

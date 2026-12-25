@@ -1,4 +1,4 @@
-import {availableZones, settings, zones, labels, finishes, paletteFor, swatches, cargoFits, views} from './config.js';
+import {availableZones, settings, zones, labels, finishes, paletteFor, swatches, cargoFits, views, cockpitViews} from './config.js';
 import {assetURL} from './sources.js';
 import {icon,partIcons} from './icons.js';
 import {language,t,term,percent,decimal} from './language.js';
@@ -58,8 +58,13 @@ export function access(c) {
         : `<button class="small-action" data-key="panel" data-value="12">${icon('body')}${t('Monter les portes','Fit doors')}</button>`}
     </div>`;
 }
-export function angles(current) {
-  return `<div class="views">${Object.entries(views).map(([v,[label]])=>`<button aria-pressed="${current===v}" data-view="${v}"><canvas width="192" height="120" aria-hidden="true"></canvas>${term(label)}</button>`).join('')}</div>`;
+export function angles(current,cockpit) {
+  const list=cockpit?cockpitViews:{...views,cockpit:cockpitViews.cockpit};
+  const back=cockpit?`<button data-act="all-views">${icon('back')}${t('Retour','Back')}</button>`:'';
+  return `<div class="views ${cockpit?'in-cockpit':'all-views'}">${back}${Object.entries(list).map(([v,[label]])=>{
+    const short=({'controls-left':'Gauche','controls-right':'Droite'})[v];
+    return `<button aria-pressed="${current===v}" aria-label="${term(label)}" data-view="${v}"><canvas width="192" height="120" aria-hidden="true"></canvas>${term(short||label)}</button>`;
+  }).join('')}</div>`;
 }
 
 function setting(c,key) {
@@ -68,7 +73,7 @@ function setting(c,key) {
   if (key==='shelf' && [32,35,36].includes(c.cargo)) return '';
   if (key==='top' && c.cargo===36) return '';
   const [name,opts]=settings[key];
-  if (['tint','light','floor','shelf','grab','rack','racks'].includes(key)) {
+  if (['tint','light','mirrors','floor','shelf','grab','rack','racks'].includes(key)) {
     const label=key==='tint'?t('Verre fumé','Smoked glass'):term(name);
     return `<button class="toggle" role="switch" aria-checked="${!!c[key]}" data-key="${key}" data-value="${c[key]?0:opts[1][0]}">
       ${icon(key)}${label}<i></i></button>`;
@@ -91,7 +96,7 @@ function setting(c,key) {
 export function equipment(c,open) {
   const groups=[
     ['body',t('Carrosserie','Bodywork'),['panel','pattern','saddle']],
-    ['wheel',t('Avant et roues','Front end and wheels'),['fork','tyres','shield','tint','light']],
+    ['wheel',t('Avant et roues','Front end and wheels'),['fork','tyres','shield','tint','mirrors','light']],
     ['inner',t('Coffre','Storage')+' · 120 L',['top','floor','shelf','cargo']],
     ['bag',t('Bagagerie','Luggage'),['grab','rack','racks','extra']],
   ];

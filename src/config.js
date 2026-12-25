@@ -24,10 +24,18 @@ export const views = {
   main: ['Trois quarts', -29, 10], left: ['Gauche', 0, 5], front: ['Avant', -90, 7],
   right: ['Droite', -180, 5], rear: ['Arrière', 90, 7], top: ['Dessus', 0, 89.9],
 };
+// Local focus point, width, azimuth and elevation, on the unladen bike.
+export const cockpitViews={
+  cockpit:['Guidon',-.335,1.147,0,.886,90,35],
+  'controls-left':['Commodo gauche',-.269,1.115,.25,.297,73,28],
+  display:['Compteur',-.454,1.056,0,.154,90,46],
+  'controls-right':['Commodo droit',-.269,1.115,-.25,.297,107,28],
+};
+export const isCockpit=key=>Object.hasOwn(cockpitViews,key);
 // Inspection cameras in metres, relative to the floor. The last two flags
 // open a door or the hatch only while inspecting a concealed finish.
 export function detailView(zone,c) {
-  const [x,y,z,span,az,el,door,hatch]={
+  const [x,y,z,span,az,el,door,hatch]=isCockpit(zone)?cockpitViews[zone].slice(1):{
     body:[-.07,.60,.18,1.08,-31,17],
     seat:[.38,.81,.03,1.08,32,28],
     frame:[.26,.45,.10,.9,26,17],
@@ -62,6 +70,7 @@ export const settings = {
   rack: ['Porte-bagages arrière', [[0, 'Sans'], [43, 'Avec']]],
   racks: ['Supports latéraux', [[0, 'Sans'], [44, 'Avec']]],
   extra: ['Accessoire', [[0, 'Aucun'], [38, 'Poncho'], [39, 'Sacoches'], [40, 'Sac arrière'], [41, 'Top case']]],
+  mirrors: ['Rétroviseurs', [[0,'Sans'],[1,'Avec']]],
 };
 
 export const defaults = Object.freeze({
@@ -70,7 +79,7 @@ export const defaults = Object.freeze({
   mid: '39495b', bag: 'dad1c1', basketLogo: '39495b', luggage: '39495b',
   panel: 12, pattern: 2, saddle: 23, fork: 6, tyres: 11, shield: 8, tint: 1, light: 1,
   top: 27, floor: 29, shelf: 0, cargo: 0, grab: 42, rack: 0, racks: 0, extra: 0,
-  left: 0, right: 0, lid: 0,
+  left: 0, right: 0, lid: 0, mirrors: 1,
 });
 
 export function availableZones(c) {

@@ -1,29 +1,34 @@
 import {PerspectiveCamera, Vector3} from 'three';
-import {views, labels, openingAngles, visibleOpening} from './config.js';
-import {hingeText} from './language.js';
+import {views, labels, openingAngles, visibleOpening,detailView,isCockpit} from './config.js';
+import {hingeText,t} from './language.js';
 import {cm} from './panels.js';
 
 export function markJoints(studio, buttons, enabled) {
   const {vehicle, current:s} = studio;
   const z = Math.cos(s.az);
+  const occupied=[];
   for (const button of buttons) {
     const key = button.dataset.joint;
-    const joint = vehicle.joints.find(j => j.key===key);
-    const facing = key==='lid' || (s.el<1.2 && (key==='left'? z>.3 : z<-.3));
-    if (!joint || !facing || !enabled || s[key] > .1) {
+    const cockpit=button.dataset.act==='cockpit';
+    const joint = cockpit||vehicle.joints.find(j => j.key===key);
+    const facing = cockpit||key==='lid' || (s.el<1.2 && (key==='left'? z>.3 : z<-.3));
+    if (!joint || !facing || !enabled || s[key] > .1 || s.detail>.08) {
       button.hidden = true;
       continue;
     }
-    const point = key==='lid' ? new Vector3(-.406,.968, .107*z) : new Vector3(-.395,.65,key==='left'?.215:-.215);
+    const point = cockpit?new Vector3(-.627,1.13,z>=0?.222:-.222):
+      key==='lid' ? new Vector3(-.406,.968, .107*z) : new Vector3(-.395,.65,key==='left'?.215:-.215);
     vehicle.root.localToWorld(point);
     const {x,y} = studio.project(point);
-    if (y<70 || x<10 || x>studio.w-10 || y>studio.h-132) {
+    if (y<70 || x<10 || x>studio.w-10 || y>studio.h-132 ||
+       (cockpit && occupied.some(p=>Math.hypot(x-p.x,y-p.y)<(studio.w<625?32:46)))) {
       button.hidden = true;
       continue;
     }
     button.hidden = false;
+    occupied.push({x,y});
     button.style.transform = `translate3d(${(x-23).toFixed(2)}px,${(y-23).toFixed(2)}px,0)`;
-    button.setAttribute('aria-label',hingeText(labels[key],true));
+    button.setAttribute('aria-label',cockpit?t('Voir le guidon','View cockpit'):hingeText(labels[key],true));
   }
 }
 
@@ -64,11 +69,12 @@ export function preview(studio, canvas, name) {
   const w=Math.floor(canvas.width*scale), h=Math.floor(canvas.height*scale);
   const c=new PerspectiveCamera(22,w/h,.05,30);
   const joint=name==='current'?visibleOpening(studio.config):null;
-  const [a,e] = joint?openingAngles[joint]:(views[name]||views.main).slice(1);
+  const focus=isCockpit(name)?detailView(name,studio.config):null;
+  const [a,e] = focus?[focus.az,focus.el]:joint?openingAngles[joint]:(views[name]||views.main).slice(1);
   const az=a*Math.PI/180, el=e*Math.PI/180;
-  const look = new Vector3(-.04,name==='top'? .5 : .615,0);
+  const look = focus?new Vector3(focus.fx,focus.fy,focus.fz):new Vector3(-.04,name==='top'? .5 : .615,0);
   c.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el))
-    .multiplyScalar(name==='top'?3.74:joint?4.65:studio.config.shield===9?4.3:4.14).add(look);
+    .multiplyScalar(focus?focus.span*1.74:name==='top'?3.74:joint?4.65:studio.config.shield===9?4.3:4.14).add(look);
   c.lookAt(look);
   const d=r.getPixelRatio();
   const reflection=studio.ground.plane.material.uniforms.strength;
@@ -76,9 +82,10 @@ export function preview(studio, canvas, name) {
   reflection.value=0;
   // A temporary look inside the boot must never be shown in a shared build.
   if(name==='current')studio.vehicle.pose(studio.config);
+  else if(focus)studio.vehicle.pose(focus);
   r.setViewport(0,0,w/d,h/d); r.setScissor(0,0,w/d,h/d); r.setScissorTest(true);
   r.render(scene,c);
-  if(name==='current')studio.vehicle.pose(studio.current);
+  if(name==='current'||focus)studio.vehicle.pose(studio.current);
   reflection.value=previous;
   target.clearRect(0,0,canvas.width,canvas.height);
   target.drawImage(r.domElement,0,r.domElement.height-h,w,h,0,0,canvas.width,canvas.height);

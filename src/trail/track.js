@@ -108,6 +108,11 @@ export function makeTrack(scans) {
   }
   return {
     data,bed,travel,
+    // Same arc-length derivative as the rotating tyres. Playback rate only
+    // affects the passage of time, never the number shown by the motorcycle.
+    speedKmh(distance) {
+      return 3.6*SPEED*(travel(distance+.5)-travel(distance-.5));
+    },
     pose(distance) {
       const x=-wrap(distance);
       const yaw=-Math.atan2(lane(x+REAR)-lane(x+FRONT),REAR-FRONT);

@@ -1,10 +1,11 @@
 import {DirectionalLight,HemisphereLight,PerspectiveCamera,Scene,Vector3} from 'three';
-import {SPEED,clamp,lane,smooth,wrap} from './track.js';
+import {SPEED,clamp,lane,smooth,wrap,mix} from './track.js';
 import {landscape,skyDome} from './world.js';
 import {terrain} from './terrain.js';
 import {grove} from './grove.js';
 import {runningGear} from './machine.js';
 import {Optics} from './optics.js';
+import {rearView} from './mirrors.js';
 import {spray} from './spray.js';
 import {Director} from './director.js';
 import {Foley} from './foley.js';
@@ -27,6 +28,7 @@ class Ride {
     this.camera=new PerspectiveCamera(28,1,.04,85);
     this.sky=skyDome(world.uniforms);
     this.bike=runningGear(studio,world);
+    this.rearView=rearView(this.bike);
     this.terrain=terrain(world.uniforms);
     this.forest=grove(world);
     this.optics=new Optics(studio.renderer,world.uniforms);
@@ -64,9 +66,14 @@ class Ride {
   frameCamera(pose,dt){
     const c=this.camera,w=this.w,h=this.h;
     const shot=this.director.tick(this.time,dt);
-    const az=shot.az+pose.yaw,el=shot.el;
+    const r=shot.rider;
+    const az=shot.az+pose.yaw+r*pose.steer*.35,el=shot.el+r*pose.pitch*.3;
     const extra=this.tall?clamp(2-shot.zoom):0;
-    const dist=3.82;
+    // Ease toward the actual rider position rather than cropping a long-lens
+    // rear view. On a portrait screen lean back enough to see both controls.
+    const portrait=1-smooth(.46,1.42,w/h);
+    const shoulder=.598+.367*portrait;
+    const dist=mix(3.82,shoulder,r);
     const across=1.69+.8*Math.sqrt(Math.abs(Math.cos(shot.az)));
     const rise=Math.sin(el)**2;
     // At either end of the orbit the nearest tyre projects lower. Leave
@@ -76,12 +83,17 @@ class Ride {
     const along=Math.sin(shot.az)**2*wide;
     const margin=(this.luggage?.13:0)+.085*smooth(1,1.12,shot.zoom)*wide;
     const range=Math.max((across+.07*extra+margin)*h/w,2.05+.28*extra+.92*rise+.31*compact+.16*along);
-    c.fov=2*Math.atan(range/(2*dist*shot.zoom))*180/Math.PI;
+    const field=4*shoulder*Math.max(.51,.938/(w/h)*(.598/shoulder));
+    c.fov=2*Math.atan(mix(range,field,r)/(2*dist*shot.zoom))*180/Math.PI;
     const low=.113*along+compact*(.034+.032*wide);
-    const p=this.look.set(shot.x,shot.y+extra*.11+pose.heave*.55-low,0);
+    const p=this.look.set(shot.x,shot.y+extra*.11+pose.heave*.55-low,r*pose.lean*.94);
     p.applyAxisAngle(UP,pose.yaw);
     c.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(dist).add(p);
-    c.lookAt(p);c.updateProjectionMatrix();c.updateMatrixWorld();
+    c.lookAt(p);
+    if(r)c.rotateZ(-.32*r*pose.lean);
+    // At riding distance keep the path in focus as well as the bars.
+    this.optics.uniforms.aperture.value=mix(.0115,.00175,r);
+    c.updateProjectionMatrix();c.updateMatrixWorld();
   }
   render(timestamp) {
     if(document.hidden)return;
@@ -127,6 +139,7 @@ class Ride {
     u.wetness.value.set(pose.wetFront,pose.wetRear);
     this.bike.move(pose,d);
     this.frameCamera(pose,dt);
+    this.rearView?.render(this,pose,this.director.current.rider);
     this.forest.cull(this.camera);
     this.foley.update(this);
     renderer.toneMappingExposure=1.1;
@@ -140,6 +153,7 @@ class Ride {
     s.renderer.toneMappingExposure=this.exposure;
     s.renderer.shadowMap.needsUpdate=true;
     this.sky.geometry.dispose();this.sky.material.dispose();
+    this.rearView?.dispose();
     this.key.shadow.dispose();this.world.dispose();
     this.forest.dispose();this.bike.dispose();this.terrain.dispose();this.optics.dispose();
     this.spray.dispose();

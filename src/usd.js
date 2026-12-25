@@ -37,6 +37,7 @@ const english={
   Plateau_superieur:'Upper_tray',Plancher:'Floor',Etagere:'Shelf',Contenu_du_coffre:'Storage_contents',
   Accessoire:'Accessory',Poignee_passager:'Grab_handle',Porte_bagages:'Rear_rack',Supports_lateraux:'Side_racks',
   Feux:'Lights',Marche:'On',Arret:'Off',Fume:'Smoked',Clair:'Clear',Sans:'Off',Avec:'On',
+  Retroviseurs:'Mirrors',
   Sur_mesure:'Custom',Fermee:'Closed',Mi_ouverte:'Half_open',Ouverte:'Open',
 };
 const englishRoots=new WeakSet();
@@ -68,6 +69,7 @@ const shadeSets={
 // Keep optional gear removable inside Quick Look without duplicating any meshes.
 // The supports of a mounted bag stay in place to avoid impossible combinations.
 function mountedAccessory(part,state) {
+  if (part==='mirrors') return 'Retroviseurs';
   if (part===8 || part===9) return 'Pare_brise';
   if (part===27 || part===28) return 'Plateau_superieur';
   if (part===29) return 'Plancher';
@@ -91,7 +93,7 @@ function writeMaterial(root, library, state, m, index) {
       const v=variant(root,'Feux',on?'Marche':'Arret',state.light===on);
       attr(selectedSurface(v),'inputs:emissiveColor','color3f',on?m.lamp:[0,0,0]);
     }
-  } else if (m.emission.some(v=>v>0)) attr(surface,'inputs:emissiveColor','color3f',m.emission);
+  } else if (!m.backlit && m.emission.some(v=>v>0)) attr(surface,'inputs:emissiveColor','color3f',m.emission);
   if (m.windshield) {
     for (const tint of [0,1]) {
       const v=variant(root,'Pare_brise',tint?'Fume':'Clair',state.tint===tint);
@@ -134,6 +136,7 @@ function writeMaterial(root, library, state, m, index) {
       attr(t,'inputs:scale','float4',[...m.color,1]);
       attr(t,'outputs:rgb','float3');
       link(surface,'inputs:diffuseColor','color3f',path+'/Texture.outputs:rgb');
+      if(m.backlit)link(surface,'inputs:emissiveColor','color3f',path+'/Texture.outputs:rgb');
       if(m.coverage){
         attr(t,'outputs:a','float');
         link(surface,'inputs:opacity','float',path+'/Texture.outputs:a');

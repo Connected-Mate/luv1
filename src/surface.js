@@ -107,9 +107,9 @@ const materials={
   `,
   powder:`
     vec4 micro=sampleFinish(vSurfacePoint*6.4);
-    diffuseColor.rgb*=1.+.31*micro.g+.14*micro.b;
-    roughnessFactor=clamp(roughnessFactor+.16*micro.g+.078*micro.b,.16,.89);
-    normal=relief(normal,.000095*micro.g+.000152*micro.b);
+    diffuseColor.rgb*=1.+.21*micro.g+.13*micro.b;
+    roughnessFactor=clamp(roughnessFactor+.092*micro.g+.06*micro.b,.16,.89);
+    normal=relief(normal,.000047*micro.g+.000083*micro.b);
   `,
   plastic:`
     vec4 micro=sampleFinish(vSurfacePoint*7.5);

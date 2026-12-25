@@ -8,6 +8,9 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { assetURL } from './sources.js';
 import { parts } from './config.js';
 import {prepareSurface} from './surface.js';
+import {cockpit} from './detail/cockpit.js';
+import {updateDisplay} from './detail/instruments.js';
+import {upholstery} from './detail/upholstery.js';
 
 const draco = new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(3);
 const loader = new GLTFLoader().setDRACOLoader(draco);
@@ -62,6 +65,8 @@ function loadPart(id) {
     const group = gltf.scene;
     group.userData.part = id;
     const materials = new Map();
+    if(id===5)for(const m of cockpit(group))materials.set(m,m);
+    if(id===23||id===26)for(const m of upholstery(group,id))materials.set(m,m);
     group.traverse(mesh => {
       if (!mesh.isMesh) return;
       const original = mesh.material;
@@ -207,6 +212,7 @@ function studioMaterial(m) {
 
 function finish(mat, id, state, maps) {
   const n = mat.name;
+  if(n==='LCD')updateDisplay(mat,state.light,0);
   const set = (key, roughness = .62, metalness = 0) => {
     mat.color.set('#' + state[key]);
     mat.userData.zone = key;
@@ -229,6 +235,12 @@ function finish(mat, id, state, maps) {
   if (n === 'Seat_v_1' || n === 'seatInsert - Base') {
     set('seat', n.includes('Insert')?.79:.54);
     if (n.includes('Insert')) { mat.color.multiplyScalar(.63); mat.userData.shade = .63; }
+  }
+  if(n==='Seat piping' || n==='Seat thread') {
+    set('seat',n==='Seat piping'?.49:.69);
+    const pale=Math.max(mat.color.r,mat.color.g,mat.color.b)>.31;
+    mat.userData.shade=n==='Seat piping'?.38:(pale?.635:2.55);
+    mat.color.multiplyScalar(mat.userData.shade);
   }
   if (n === 'Logo') set('logo', .39, .15);
   if (n === 'Throw_In_Panels_v_1' || n === 'pouches' || n === 'Frame') set('body', .69);
@@ -301,6 +313,9 @@ export class Vehicle {
     }
     for (const p of pieces) {
       p.materials.forEach(m => finish(m, p.id, state, maps));
+      if(p.id===5)p.group.traverse(o=>{
+        if(o.userData.detail==='Mirrors')o.visible=!!state.mirrors;
+      });
       if (p.id === 12) p.group.traverse(o => {
         if (o.isMesh && o.material.name.startsWith('door_')) o.castShadow = o.receiveShadow = !o.material.transparent;
       });

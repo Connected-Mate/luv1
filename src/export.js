@@ -98,15 +98,16 @@ export async function snapshot(vehicle, state) {
         windshield:mat.name==='PLEXI_TRANSPARENT',
         color:mat.color.toArray(), emission:mat.emissive.clone().multiplyScalar(mat.emissiveIntensity).toArray(),
         rough:mat.roughness, metal:mat.metalness, alpha:mat.opacity, zone:mat.userData.zone,
-        shade:mat.userData.shade ?? 1, image:image(mat.map,mat.userData.coverage),surface:image(mat.roughnessMap),
+        shade:mat.userData.shade ?? 1, image:image(mat.map,mat.userData.coverage || mat.userData.artwork),
+        backlit:!!mat.emissiveMap,surface:image(mat.roughnessMap),
         coverage:mat.userData.coverage,
-        normal:image(mat.normalMap || micro),period:micro && (micro==='cloth'?.083:micro==='rubber'?.204:.148),
+        normal:image(mat.normalMap || micro,true),period:micro && (micro==='cloth'?.083:micro==='rubber'?.204:.148),
         coat:mat.clearcoat,coatRough:mat.clearcoatRoughness,
       });
     }
     const material=ids.get(mat);
     const geometry=meshData(mesh,matrix,mat.map || mat.roughnessMap || mat.normalMap,materials[material].period);
-    meshes.push({...geometry,material,pivot,part:mesh.userData.source});
+    meshes.push({...geometry,material,pivot,part:mesh.userData.detail==='Mirrors'?'mirrors':mesh.userData.source});
   });
   return {locale:language, state, pivots, meshes, materials, images:await Promise.all([...images.values()].map(v=>v.request))};
 }

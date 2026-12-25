@@ -96,6 +96,40 @@ test('Modèle, réglages, lien et export avec ses variantes',async t=>{
   assert.equal(selected.Panneaux,'Sur_mesure');
 });
 
+test('Le guidon, les deux commodos et le compteur restent accessibles sur téléphone',async t=>{
+  const {page,click,state,ready}=await visit(t,true);
+  const base=state();
+  await click('[data-act=cockpit]');
+  assert.equal(new URL(page.url()).searchParams.get('view'),'cockpit');
+  for(const name of ['controls-left','controls-right','display']){
+    const entry=page.locator('[data-view='+name+']');
+    await click('[data-view='+name+']');
+    assert.equal(await entry.getAttribute('aria-pressed'),'true');
+    assert.equal(new URL(page.url()).searchParams.get('view'),name);
+    const box=await entry.boundingBox();
+    assert.ok(box.x>=0 && box.x+box.width<=390);
+    assert.deepEqual(state(),base);
+  }
+  await page.reload();await ready();
+  assert.equal(await page.locator('[data-view=display]').getAttribute('aria-pressed'),'true');
+  await click('[data-lang=en]');
+  assert.equal(await page.locator('[data-view=display]').innerText(),'Display');
+  await page.locator('.ride-entry:visible').click();
+  await page.waitForSelector('#ride-play');
+  assert.match(await page.locator('#ride-shot').innerText(),/Cockpit/);
+  await click('#ride-shot');await click('[data-lens=side]');
+  await click('#ride-shot');await click('[data-lens=cockpit]');
+  await click('#ride-exit');
+  await click('[data-act=all-views]');
+  assert.equal(new URL(page.url()).searchParams.has('view'),false);
+  await click('[data-tab=gear]');
+  await click('[data-group="1"] summary');
+  await click('[data-key=mirrors]');
+  assert.equal(state().mirrors,0);
+  await page.reload();await ready();
+  assert.deepEqual(state(),{...base,mirrors:0});
+});
+
 test('Langue, nuancier, inspection intérieure et variantes Apple restent synchronisés',async t=>{
   const {page,click,state,ready}=await visit(t,false,'en-GB');
   const lang=()=>page.locator('html').getAttribute('lang');

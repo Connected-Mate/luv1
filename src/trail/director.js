@@ -28,6 +28,7 @@ export const presets={
   front:[-47,7,1,0,.58],
   rear:[58,10,1,0,.59],
   wheel:[22,8,2.17,.77,.34],
+  cockpit:[90,21.5,2,-.375,1.21],
 };
 
 function orbit(t) {
@@ -49,7 +50,7 @@ function orbit(t) {
 }
 function frame(name,time) {
   const [az,el,zoom,x,y]=name==='film'?orbit(time):presets[name];
-  return {az:az*radians,el:el*radians,zoom,x,y};
+  return {az:az*radians,el:el*radians,zoom,x,y,rider:Number(name==='cockpit')};
 }
 
 export class Director {
@@ -92,6 +93,7 @@ export class Director {
       const k=clamp((p.zoom-1)/(previous-1));
       p.x*=k;
       p.y=mix(.6,p.y,k);
+      p.rider*=k;
     }
   }
 }

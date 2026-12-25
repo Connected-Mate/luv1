@@ -40,6 +40,8 @@ const english={
   'Logo du panier':'Basket logo',Bagagerie:'Luggage',
   'Porte gauche':'Left door','Porte droite':'Right door','Trappe supérieure':'Top hatch',
   'Trois quarts':'¾ view',Gauche:'Left',Droite:'Right',Avant:'Front',Arrière:'Rear',Dessus:'Top',
+  Guidon:'Cockpit',Compteur:'Display','Commodo gauche':'Left controls','Commodo droit':'Right controls',
+  Rétroviseurs:'Mirrors',
   Standard:'Standard',Cargo:'Cargo',Animaux:'Pet','Cadre ouvert':'Open',
   Motif:'Finish',Expressif:'Bold',Équilibré:'Balanced',Subtil:'Subtle',Uni:'Gloss',Mat:'Matte',Transparent:'Clear',
   Pleine:'Solid',Ajourée:'Vented','Partie avant':'Front end',Urbaine:'Urban',Cross:'Cross',

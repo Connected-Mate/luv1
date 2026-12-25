@@ -4,6 +4,7 @@ import {icon} from '../icons.js';
 import {clamp} from './track.js';
 import {restoreRide,rideLink,studioLink} from './link.js';
 import {Foley} from './foley.js';
+import {isCockpit} from '../config.js';
 
 const $=q=>document.querySelector(q);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
@@ -14,6 +15,7 @@ const modes=()=>({
   rear:['chase',t('Arrière','Rear')],
   wheel:['wheel',t('Roue','Wheel')],
   orbit:['orbit',t('Libre','Free')],
+  cockpit:['cockpit',t('Guidon','Cockpit')],
 });
 function route(active) {
   const url=new URL(location.href);
@@ -63,6 +65,7 @@ export class RideUI {
       s.deferStudio=false;
       ride.playing=!direct || !reduced.matches;
       if(direct)restoreRide(new URL(location.href),ride);
+      else if(isCockpit(s.detailKey))ride.director.switchTo('cockpit',true);
       document.body.classList.remove('preparing');
       this.localise();
       s.request();

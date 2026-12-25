@@ -1,5 +1,8 @@
 // A shared 24-unit drawing grid for navigation and part silhouettes.
 const paths={
+  mirrors:'M6 5H3a2 2 0 0 0-2 2v1a2 2 0 0 0 2 2h3a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm12 0h3a2 2 0 0 1 2 2v1a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM6 10l3 5.5V19m9-9-3 5.5V19m-9 0h12',
+  cockpit:'M2 9h4l3.2 6.4h5.6L18 9h4M4 9 2.8 6.5m17.2 2.5 1.2-2.5M10 5h4v6h-4zM8 19h8',
+  meter:'M4.6 18a9 9 0 1 1 14.8 0Zm7.4-5 4-5M9 15h6M5.5 12h1m11 0h1M12 5.5v1',
   ride:'m2 18 7.3-12 4.1 6.7L16.3 8 22 18m-20 0h8m10 0h2M9.3 6l1-2m-3 17c10.2-.5 11.6-2.9 6.2-4.1-3-.7-1.6-1.6-.1-2.3',
   back:'M20 12H4M10 5.5 3.5 12l6.5 6.5',
   play:'M7 4.5 19.5 12 7 19.5Z',
