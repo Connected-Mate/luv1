@@ -1,0 +1,26 @@
+{
+  "name": "luv1-studio",
+  "description": "Configurateur indépendant en 3D et en réalité augmentée de l’ANY LUV1.",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:browser": "node --test tests/browser.mjs",
+    "serve": "python3 -m http.server 8021 --bind 127.0.0.1 --directory docs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "6.0.0",
+    "qrcode-generator": "2.0.4",
+    "three": "0.188.0",
+    "usd-gltf": "0.3.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1"
+  }
+}

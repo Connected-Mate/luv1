@@ -1,0 +1,76 @@
+import {PerspectiveCamera, Vector3} from 'three';
+import {views, labels} from './config.js';
+import {cm} from './panels.js';
+
+export function markJoints(studio, buttons, enabled) {
+  const {vehicle, current:s} = studio;
+  const z = Math.cos(s.az);
+  for (const button of buttons) {
+    const key = button.dataset.joint;
+    const joint = vehicle.joints.find(j => j.key===key);
+    const facing = key==='lid' || (s.el<1.2 && (key==='left'? z>.3 : z<-.3));
+    if (!joint || !facing || !enabled || s[key] > .1) {
+      button.hidden = true;
+      continue;
+    }
+    const point = key==='lid' ? new Vector3(-.406,.968, .107*z) : new Vector3(-.395,.65,key==='left'?.215:-.215);
+    vehicle.root.localToWorld(point);
+    const {x,y} = studio.project(point);
+    if (y<70 || x<10 || x>studio.w-10 || y>studio.h-132) {
+      button.hidden = true;
+      continue;
+    }
+    button.hidden = false;
+    button.style.transform = `translate3d(${(x-23).toFixed(2)}px,${(y-23).toFixed(2)}px,0)`;
+    button.setAttribute('aria-label','Ouvrir la '+labels[key].toLowerCase());
+  }
+}
+
+// Label the visible edges of the world-space bounding box, even after orbiting.
+export function guideSegments({min,max},az) {
+  const x = Math.sin(az) > 0 ? 1 : -1;
+  const z = Math.cos(az) > 0 ? 1 : -1;
+  const nearX = x>0?max.x:min.x, nearZ = z>0?max.z:min.z;
+  const farX = x>0?min.x:max.x, farZ = z>0?min.z:max.z;
+  return [
+    [new Vector3(min.x,0,nearZ+.11*z),new Vector3(max.x,0,nearZ+.11*z),max.x-min.x],
+    [new Vector3(nearX+.095*x,0,min.z),new Vector3(nearX+.095*x,0,max.z),max.z-min.z],
+    [new Vector3(farX-.09*x,0,nearZ+.07*z),new Vector3(farX-.09*x,max.y,nearZ+.07*z),max.y],
+  ];
+}
+export function guides(studio) {
+  if (!studio.bounds) return '';
+  return guideSegments(studio.bounds,studio.current.az).map(([a,b,length])=>{
+    const start=studio.project(a),end=studio.project(b);
+    const dx=end.x-start.x,dy=end.y-start.y,l=Math.hypot(dx,dy);
+    if(l<64) return '';
+    const angle=Math.atan2(dy,dx)*180/Math.PI;
+    const dir= Math.abs(angle)>90 ? 180 : 0;
+    const h=l*.5;
+    return `<g transform="translate(${start.x} ${start.y}) rotate(${angle})">
+      <path d="M0 -4v8M0 0H${h-27} M${h+27} 0H${l}m0 -4v8"/>
+      <text transform="translate(${h} 4) rotate(${dir} 0 -4)">${cm(length)}</text></g>`;
+  }).join('');
+}
+
+// Render live previews from the same scene. Only a small lower-left region of
+// the framebuffer is touched, then the main view is restored before painting.
+export function preview(studio, canvas, name) {
+  const {renderer:r,scene} = studio;
+  if (studio.immersive) return;
+  const target=canvas.getContext('2d');
+  const w=Math.min(r.domElement.width,canvas.width), h=Math.min(r.domElement.height,canvas.height);
+  const c=new PerspectiveCamera(22,w/h,.05,30);
+  const [,a,e] = views[name];
+  const az=a*Math.PI/180, el=e*Math.PI/180;
+  const look = new Vector3(-.04,name==='top'? .5 : .615,0);
+  c.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el))
+    .multiplyScalar(name==='top'?3.74:4.14).add(look);
+  c.lookAt(look);
+  const d=r.getPixelRatio();
+  r.setViewport(0,0,w/d,h/d); r.setScissor(0,0,w/d,h/d); r.setScissorTest(true);
+  r.render(scene,c);
+  target.clearRect(0,0,canvas.width,canvas.height);
+  target.drawImage(r.domElement,0,r.domElement.height-h,w,h,0,0,canvas.width,canvas.height);
+  r.setScissorTest(false); r.setViewport(0,0,studio.w,studio.h);
+}

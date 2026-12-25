@@ -1,0 +1,181 @@
+// The writer and schema model are pinned together in package-lock.json.
+import {AssetPath, Layer, ListOp, PrimSpec, PropertySpec} from '../node_modules/usd-gltf/src/usd/model.js';
+import {writeUSDC} from '../node_modules/usd-gltf/src/usd/usdc/writer.js';
+import {writeUSDZ} from '../node_modules/usd-gltf/src/usd/usdz.js';
+import {finishes, paletteFor, swatches} from './config.js';
+
+const child=(parent,name,type='Xform')=>parent.addChild(new PrimSpec(name,'def',type));
+const over=(parent,name)=>parent.getChild(name)||parent.addChild(new PrimSpec(name,'over'));
+function attr(prim,name,type,value,uniform=false) {
+  const prop=prim.addProperty(new PropertySpec(name));
+  prop.typeName=type;
+  prop.default=value;
+  if (uniform) prop.variability='uniform';
+  return prop;
+}
+function rel(prim,name,path) {
+  const r=prim.addProperty(new PropertySpec(name,'relationship'));
+  r.targets=ListOp.explicit([path]);
+}
+function link(prim,name,type,path) {
+  attr(prim,name,type).connections=ListOp.explicit([path]);
+}
+function shader(parent,name,id) {
+  const s=child(parent,name,'Shader');
+  attr(s,'info:id','token',id,true);
+  return s;
+}
+function variant(root,set,name,selected) {
+  if (!root.variantSets.has(set)) root.variantSets.set(set,new Map());
+  const group=root.variantSets.get(set);
+  if (!group.has(name)) group.set(name,new PrimSpec('', 'over'));
+  if (selected) root.metadata.variants[set]=name;
+  return group.get(name);
+}
+function rgb(hex,shade) {
+  return [0,2,4].map(i=>{
+    const v=parseInt(hex.slice(i,i+2),16)/255;
+    return shade*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
+  });
+}
+const jointSets={left:'Porte_gauche',right:'Porte_droite',lid:'Trappe'};
+const shadeSets={
+  body:'Panneaux',seat:'Selle',frame:'Chassis',logo:'Logo',inner:'Interieur',
+  loop:'Languette',bands:'Sangles_avant',ribbon:'Sangle_cargo',tray:'Couleur_du_plateau',
+  base:'Couleur_du_plancher',mid:'Couleur_de_l_etagere',bag:'Panier_et_poches',
+  basketLogo:'Logo_du_panier',luggage:'Couleur_des_bagages',
+};
+
+// Keep optional gear removable inside Quick Look without duplicating any meshes.
+// The supports of a mounted bag stay in place to avoid impossible combinations.
+function mountedAccessory(part,state) {
+  if (part===8 || part===9) return 'Pare_brise';
+  if (part===27 || part===28) return 'Plateau_superieur';
+  if (part===29) return 'Plancher';
+  if (part===30) return 'Etagere';
+  if (part>=31 && part<=36) return 'Contenu_du_coffre';
+  if (part>=38 && part<=41) return 'Accessoire';
+  if (part===42) return 'Poignee_passager';
+  if (part===43 && state.extra<40) return 'Porte_bagages';
+  if (part===44 && state.extra!==39) return 'Supports_lateraux';
+}
+
+function writeMaterial(root, library, state, m, index) {
+  const id='M'+index, mat=child(library,id,'Material');
+  const path='/LUV1/Matieres/'+id;
+  const surface=shader(mat,'Surface','UsdPreviewSurface');
+  attr(surface,'outputs:surface','token');
+  link(mat,'outputs:surface','token',path+'/Surface.outputs:surface');
+  const selectedSurface=selection=>over(over(over(selection,'Matieres'),id),'Surface');
+  if (m.lamp) {
+    for (const on of [0,1]) {
+      const v=variant(root,'Feux',on?'Marche':'Arret',state.light===on);
+      attr(selectedSurface(v),'inputs:emissiveColor','color3f',on?m.lamp:[0,0,0]);
+    }
+  } else if (m.emission.some(v=>v>0)) attr(surface,'inputs:emissiveColor','color3f',m.emission);
+  if (m.windshield) {
+    for (const tint of [0,1]) {
+      const v=variant(root,'Pare_brise',tint?'Fume':'Clair',state.tint===tint);
+      const s=selectedSurface(v);
+      attr(s,'inputs:opacity','float',tint?.55:.18);
+      attr(s,'inputs:diffuseColor','color3f',rgb(tint?'38414a':'c7d7e3',1));
+    }
+    attr(surface,'inputs:roughness','float',m.rough);
+    attr(surface,'inputs:metallic','float',m.metal);
+    return;
+  }
+  attr(surface,'inputs:opacity','float',m.alpha);
+
+  if (m.image || m.surface) {
+    const uv=shader(mat,'UV','UsdPrimvarReader_float2');
+    attr(uv,'inputs:varname','string','st');
+    attr(uv,'outputs:result','float2');
+    const t=shader(mat,'Texture','UsdUVTexture');
+    attr(t,'inputs:file','asset',new AssetPath(m.image || m.surface));
+    attr(t,'inputs:sourceColorSpace','token',m.image?'sRGB':'raw');
+    attr(t,'inputs:wrapS','token','repeat'); attr(t,'inputs:wrapT','token','repeat');
+    link(t,'inputs:st','float2',path+'/UV.outputs:result');
+    if (m.image) {
+      attr(t,'inputs:scale','float4',[...m.color,1]);
+      attr(t,'outputs:rgb','float3');
+      link(surface,'inputs:diffuseColor','color3f',path+'/Texture.outputs:rgb');
+    } else {
+      attr(t,'inputs:scale','float4',[1,m.rough,m.metal,1]);
+      attr(t,'outputs:g','float'); attr(t,'outputs:b','float');
+      link(surface,'inputs:roughness','float',path+'/Texture.outputs:g');
+      link(surface,'inputs:metallic','float',path+'/Texture.outputs:b');
+    }
+  }
+  if (!m.surface) {
+    attr(surface,'inputs:roughness','float',m.rough);
+    attr(surface,'inputs:metallic','float',m.metal);
+  }
+  if (m.image) return;
+  const setName=shadeSets[m.zone];
+  if (!setName) {
+    attr(surface,'inputs:diffuseColor','color3f',m.color);
+    return;
+  }
+  const current=state[m.zone];
+  const colors=new Set([current,...paletteFor(m.zone).map(i=>finishes[i][1])]);
+  // USD's local opinions take precedence over variants. Author the varying
+  // color only in the variants and select the website's value as the default.
+  for (const hex of colors) {
+    const name=swatches[hex] || 'Sur_mesure';
+    const selection=variant(root,setName,name,current===hex);
+    attr(selectedSurface(selection),'inputs:diffuseColor','color3f',rgb(hex,m.shade));
+  }
+}
+
+function writeMesh(parent, data, i) {
+  const {p,n,index,st,material}=data;
+  const mesh=child(parent,'Piece_'+i,'Mesh');
+  mesh.metadata.apiSchemas=new ListOp({prepended:['MaterialBindingAPI']});
+  rel(mesh,'material:binding','/LUV1/Matieres/M'+material);
+  attr(mesh,'subdivisionScheme','token','none',true);
+  attr(mesh,'doubleSided','bool',true,true);
+  attr(mesh,'faceVertexCounts','int[]',new Int32Array(index.length/3).fill(3));
+  attr(mesh,'faceVertexIndices','int[]',index);
+  attr(mesh,'points','point3f[]',p);
+  attr(mesh,'normals','normal3f[]',n).metadata.interpolation='vertex';
+  if (st) attr(mesh,'primvars:st','texCoord2f[]',st).metadata.interpolation='vertex';
+  const bounds=new Float32Array([Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]);
+  for(let j=0;j<p.length;j++) {
+    const axis=j%3;
+    if (p[j]<bounds[axis]) bounds[axis]=p[j];
+    if (p[j]>bounds[axis+3]) bounds[axis+3]=p[j];
+  }
+  attr(mesh,'extent','float3[]',bounds);
+}
+
+export function buildUSDZ({state,pivots,materials,meshes,images}) {
+  const layer=new Layer('LUV1.usdc');
+  layer.metadata={defaultPrim:'LUV1', upAxis:'Y', metersPerUnit:1};
+  const root=child(layer.root,'LUV1');
+  root.metadata.variants={};
+  root.metadata.kind='component';
+  const chassis=child(root,'Moto');
+  const hinges=pivots.map(({name,key,poses})=>{
+    const pivot=child(root,name);
+    attr(pivot,'xformOpOrder','token[]',['xformOp:transform'],true);
+    for(const {percent,transform} of poses) {
+      const mode=percent===100?'Ouverte':percent===0?'Fermee':percent===50?'Mi_ouverte':`Ouverte_a_${percent}_pour_cent`;
+      const selection=variant(root,jointSets[key],mode,percent===state[key]);
+      attr(over(selection,name),'xformOp:transform','matrix4d',transform);
+    }
+    return pivot;
+  });
+  const library=child(root,'Matieres','Scope');
+  materials.forEach((m,i)=>writeMaterial(root,library,state,m,i));
+  meshes.forEach((m,i)=>{
+    const parent=m.pivot===-1?chassis:hinges[m.pivot];
+    writeMesh(parent,m,i);
+    const set=mountedAccessory(m.part,state);
+    if (!set) return;
+    if (set!=='Pare_brise') variant(root,set,'Avec',true);
+    const off=variant(root,set,'Sans',false);
+    over(over(off,parent.name),'Piece_'+i).metadata.active=false;
+  });
+  root.metadata.variantSetNames=new ListOp({prepended:[...root.variantSets.keys()]});
+  return writeUSDZ([{name:'LUV1.usdc',data:writeUSDC(layer)}, ...images]);
+}

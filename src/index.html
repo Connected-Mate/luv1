@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eeedea">
+  <meta name="description" content="Configurateur indépendant de l’ANY LUV1 en 3D. Choisissez ses finitions, ouvrez le coffre et placez votre configuration chez vous en réalité augmentée.">
+  <meta name="referrer" content="no-referrer">
+  <title>ANY LUV1 · Studio 3D</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23161615'/%3E%3Cpath d='M20 14h9v28h17v8H20z' fill='white'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://www.datocms-assets.com" crossorigin>
+  <link rel="preload" href="geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css?v=build">
+  <script type="module" src="app.js?v=build"></script>
+</head>
+<body>
+  <main>
+    <div id="backdrop"></div>
+    <canvas id="view" tabindex="0" aria-label="ANY LUV1 en 3D. Faites glisser pour tourner, pincez pour zoomer. Au clavier, utilisez les flèches, plus, moins et la touche début."></canvas>
+    <div id="aperture" aria-hidden="true"></div>
+    <div id="loading" role="status"><span>Chargement du LUV1</span><i></i></div>
+    <div id="problem" hidden role="alert">
+      <p>La moto n’a pas pu être chargée.</p>
+      <button class="primary" data-act="retry">Réessayer</button>
+    </div>
+    <div id="overlay">
+      <header>
+        <h1 aria-label="ANY LUV1">
+          <span class="brand"><b>ANY</b><img alt="" src="https://www.datocms-assets.com/196652/1772471449-any-logo-black.svg" width="64" height="31"></span>
+          <span>LUV1</span>
+        </h1>
+        <div class="top-actions">
+          <button data-act="specs" aria-controls="drawer" aria-expanded="false" class="quiet" id="spec-button">Fiche technique</button>
+          <button data-act="place" class="primary" id="place-button" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3"/><path d="m12 6 5.2 3v6L12 18l-5.2-3V9L12 6Zm0 6 5.2-3M12 12 6.8 9M12 12v6"/></svg>
+            Voir chez moi
+          </button>
+          <button data-act="exit-space" class="primary" id="exit-space">Quitter</button>
+        </div>
+      </header>
+      <div id="markers" role="group" aria-label="Accès directs">
+        <button data-joint="left" class="pin" aria-label="Ouvrir la porte gauche" hidden><span></span></button>
+        <button data-joint="right" class="pin" aria-label="Ouvrir la porte droite" hidden><span></span></button>
+        <button data-joint="lid" class="pin" aria-label="Ouvrir la trappe supérieure" hidden><span></span></button>
+      </div>
+      <div id="tooltip" hidden></div>
+      <svg id="guides" aria-hidden="true" hidden></svg>
+      <div id="space-tools" hidden></div>
+      <div id="bottom">
+        <section id="controls" aria-label="Personnalisation">
+          <div id="choices"></div>
+          <nav aria-label="Configurer le LUV1">
+            <button data-tab="colors" aria-pressed="true">Couleurs</button>
+            <button data-tab="open" aria-pressed="false">Ouvertures</button>
+            <button data-tab="gear" aria-pressed="false">Équipement</button>
+            <button data-tab="views" aria-pressed="false">Vues</button>
+          </nav>
+        </section>
+        <button data-act="reset" id="reset" class="utility" aria-label="Réinitialiser la configuration" title="Réinitialiser">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="M4 10a8.3 8.3 0 1 1 1.65 7M4 4.7V10h5.3"/></svg><span>Réinitialiser</span>
+        </button>
+        <button data-act="share" id="share" class="utility" aria-label="Partager la configuration" title="Partager">
+          <span>Partager</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" aria-hidden="true"><path d="M8 6.5 12 2.5l4 4M12 3v11M7 10H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>
+        </button>
+      </div>
+      <aside id="drawer" aria-labelledby="drawer-title" hidden>
+        <div class="drawer-header"><h2 id="drawer-title" tabindex="-1"></h2><button class="close" aria-label="Fermer" data-act="close"></button></div>
+        <div id="drawer-content"></div>
+      </aside>
+      <div id="note" role="status" hidden></div>
+      <div class="sr" id="a11y" aria-live="polite"></div>
+    </div>
+  </main>
+  <dialog id="modal" aria-labelledby="modal-title">
+    <button class="close" data-act="dismiss" aria-label="Fermer"></button>
+    <h2 id="modal-title"></h2>
+    <div id="modal-content"></div>
+  </dialog>
+  <input type="file" id="photo-input" accept="image/*" hidden>
+  <noscript>Activez JavaScript pour voir le modèle 3D.</noscript>
+</body>
+</html>
