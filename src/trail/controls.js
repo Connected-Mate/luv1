@@ -1,0 +1,292 @@
+import {makeRide} from './ride.js';
+import {decimal,t} from '../language.js';
+import {icon} from '../icons.js';
+import {clamp} from './track.js';
+import {restoreRide,rideLink,studioLink} from './link.js';
+import {Foley} from './foley.js';
+
+const $=q=>document.querySelector(q);
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const modes=()=>({
+  film:['cinema',t('Cinéma','Cinema')],
+  side:['profile',t('Profil','Profile')],
+  front:['views',t('Avant','Front')],
+  rear:['chase',t('Arrière','Rear')],
+  wheel:['wheel',t('Roue','Wheel')],
+  orbit:['orbit',t('Libre','Free')],
+});
+function route(active) {
+  const url=new URL(location.href);
+  if(active)url.searchParams.set('mode','ride');
+  else studioLink(url);
+  history.replaceState(null,'',url);
+}
+function label(id,text,html) {
+  const element=$(id);
+  element.setAttribute('aria-label',text);
+  element.dataset.tip=text;
+  element.innerHTML=html;
+}
+
+export class RideUI {
+  constructor(studio,{space,panel,refresh,note}) {
+    this.studio=studio;
+    this.space=space;
+    this.panel=panel;
+    this.refresh=refresh;
+    this.note=note;
+    this.direct=new URL(location.href).searchParams.get('mode')==='ride';
+    this.pointers=new Map();
+    this.attach();
+  }
+  async start(direct=false) {
+    const {studio:s}=this;
+    if(this.active || !s.config || s.photo || s.immersive)return;
+    const token=this.active=new AbortController();
+    this.previous=document.activeElement;
+    const keyboard=this.previous?.matches('.ride-entry:focus-visible');
+    const theme=$('meta[name=theme-color]');
+    this.theme=theme.content;theme.content='#232820';
+    if(!$('#drawer').hidden)this.panel(null);
+    $('#tooltip').hidden=true;
+    document.body.classList.remove('showcase','close-up');
+    document.body.classList.add('riding','preparing');
+    $('#ride-tools').hidden=false;
+    route(true);
+    this.localise();
+    if(direct)s.deferStudio=true;
+    else if(keyboard)s.canvas.focus({preventScroll:true});
+    try {
+      const ride=await makeRide(s,token.signal);
+      if(!ride || token.signal.aborted)return;
+      s.ride=ride;
+      s.deferStudio=false;
+      ride.playing=!direct || !reduced.matches;
+      if(direct)restoreRide(new URL(location.href),ride);
+      document.body.classList.remove('preparing');
+      this.localise();
+      s.request();
+    } catch(e) {
+      if(token.signal.aborted)return;
+      console.error(e);
+      this.exit();
+      this.note(t('Le chemin n’a pas pu être chargé. Réessayez dans un instant.','Could not load the trail. Please try again.'));
+    }
+  }
+  exit() {
+    this.active?.abort();this.active=null;
+    this.studio.deferStudio=false;
+    this.studio.ride?.dispose();
+    const {canvas}=this.studio;
+    for(const id of this.pointers.keys())if(canvas.hasPointerCapture(id))canvas.releasePointerCapture(id);
+    canvas.dataset.cursor='';
+    this.pointers.clear();
+    $('#ride-tools').hidden=true;
+    this.menu(false);
+    document.body.classList.remove('riding','ride-clean','preparing');
+    $('meta[name=theme-color]').content=this.theme;
+    $('#tooltip').hidden=true;
+    route(false);
+    this.refresh();
+    this.studio.request();
+    if(this.previous?.matches('.ride-entry'))this.previous.focus({preventScroll:true});
+    else this.studio.canvas.focus({preventScroll:true});
+  }
+  localise() {
+    if(!this.active)return;
+    const ride=this.studio.ride;
+    document.title='ANY LUV1 · '+t('Balade en forêt','Forest ride');
+    $('meta[name=description]').content=t(
+      'Découvrez votre ANY LUV1 en mouvement sur un chemin forestier en 3D. Changez de caméra ou passez au ralenti.',
+      'See your ANY LUV1 in motion on a 3D forest trail. Change cameras or watch in slow motion.');
+    this.studio.canvas.setAttribute('aria-label',t(
+      'Balade en forêt. Glissez pour tourner, pincez pour zoomer. Espace pour la pause, Échap pour revenir.',
+      'Forest ride. Drag to rotate and pinch to zoom. Space to pause, Escape to return.'));
+    $('#ride-exit').innerHTML=icon('back')+'Studio';
+    $('#ride-progress span').textContent=t('Préparation de la balade','Preparing ride');
+    $('#ride-tray').setAttribute('aria-label',t('Commandes de la balade','Ride controls'));
+    if(!ride)return;
+    const hidden=document.body.classList.contains('ride-clean');
+    label('#ride-play',ride.playing?t('Pause','Pause'):t('Lecture','Play'),icon(ride.playing?'pause':'play'));
+    const speed=decimal(ride.speed)+'×';
+    label('#ride-speed',t('Vitesse de lecture','Playback speed')+' · '+speed,speed);
+    const sound=ride.foley.enabled;
+    label('#ride-audio',sound?t('Couper le son','Mute'):t('Activer le son','Enable sound'),icon(sound?'sound':'muted'));
+    $('#ride-audio').hidden=!globalThis.AudioContext;
+    $('#ride-audio').setAttribute('aria-pressed',sound);
+    $('#ride-audio').setAttribute('aria-busy',sound && !!ride.foley.loading);
+    label('#ride-share',t('Partager la balade','Share ride'),icon('share'));
+    label('#ride-clean',hidden?t('Afficher les commandes','Show controls'):t('Masquer les commandes','Hide controls'),icon(hidden?'shrink':'full'));
+    $('#ride-clean').setAttribute('aria-pressed',hidden);
+    this.cameraLabel();
+  }
+  cameraLabel() {
+    const selected=this.studio.ride.director.mode;
+    const options=modes();
+    const [image,title]=options[selected];
+    const shot=$('#ride-shot');
+    shot.innerHTML=icon(image)+'<span>'+title+'</span>'+icon('down');
+    const choices=$('#ride-cameras');
+    choices.setAttribute('aria-label',t('Caméra','Camera'));
+    shot.setAttribute('aria-label',t('Caméra','Camera')+' · '+title);
+    choices.innerHTML=Object.entries(options).map(([key,[glyph,text]])=>`
+      <button data-ride="shot" data-lens="${key}" aria-pressed="${selected===key}">
+        ${icon(glyph)}${text}${selected===key?icon('tick'):''}
+      </button>`).join('');
+  }
+  menu(show) {
+    $('#ride-cameras').hidden=!show;
+    $('#ride-shot').setAttribute('aria-expanded',show);
+  }
+  drag(x,y,factor) {
+    const r=this.studio.ride;
+    const changed=r.director.mode!=='orbit';
+    r.director.drag(x,y,factor);
+    if(changed)this.cameraLabel();
+    this.studio.request();
+  }
+  async enableSound(ride) {
+    try {await ride.foley.start();}
+    catch {
+      if(this.studio.ride!==ride)return;
+      ride.foley.dispose();
+      ride.foley=new Foley();
+      this.note(t('Le son est indisponible.','Sound is unavailable.'));
+    }
+    if(this.studio.ride===ride){
+      ride.foley.update(ride);
+      this.localise();this.studio.request();
+    }
+  }
+  action(type,target) {
+    const ride=this.studio.ride;
+    if(!this.active)return;
+    if(type==='exit'){this.exit();return;}
+    if(!ride)return;
+    const open=!$('#ride-cameras').hidden;
+    this.menu(false);
+    switch(type){
+      case 'play':
+        ride.playing=!ride.playing;
+        ride.last=undefined;break;
+      case 'speed':
+        ride.speed=ride.speed===1?.5:ride.speed===.5?.25:1;break;
+      case 'sound':
+        if(ride.foley.enabled)ride.foley.silence();
+        else this.enableSound(ride);
+        break;
+      case 'camera':
+        this.menu(!open);
+        if(!open)$('#ride-cameras [aria-pressed=true]').focus({preventScroll:true});
+        return;
+      case 'shot':
+        if(target.dataset.lens==='orbit')this.drag(0,0,1);
+        else ride.director.switchTo(target.dataset.lens,reduced.matches);
+        $('#ride-shot').focus({preventScroll:true});
+        break;
+      case 'clean':
+        document.body.classList.toggle('ride-clean');break;
+      case 'share':
+        ride.suspended=true;
+        ride.foley.update(ride);
+        this.space.share(rideLink(new URL(location.href),ride));
+        $('#modal').addEventListener('close',()=>{
+          ride.suspended=false;ride.last=undefined;this.studio.request();
+        },{once:true});
+        return;
+    }
+    ride.foley.update(ride);
+    this.localise();
+    this.studio.request();
+  }
+  escape() {
+    if(!$('#ride-cameras').hidden) {
+      this.menu(false);$('#ride-shot').focus({preventScroll:true});
+    } else if(document.body.classList.contains('ride-clean'))this.action('clean');
+    else this.exit();
+  }
+  attach() {
+    const {canvas}=this.studio,points=this.pointers;
+    const on=(name,fn)=>canvas.addEventListener(name,e=>{
+      if(!this.active)return;
+      e.stopImmediatePropagation();
+      if(this.studio.ride)fn(e);
+      else if(name==='keydown' && e.key==='Escape')this.exit();
+    },{capture:true,passive:false});
+    on('pointerdown',e=>{
+      this.menu(false);
+      canvas.setPointerCapture(e.pointerId);
+      canvas.dataset.cursor='grabbed';
+      points.set(e.pointerId,{x:e.clientX,y:e.clientY,tap:points.size===0});
+      if(points.size>1)for(const p of points.values())p.tap=false;
+    });
+    on('pointermove',e=>{
+      const a=points.get(e.pointerId);
+      if(!a)return;
+      const x=e.clientX,y=e.clientY;
+      if(points.size===1) {
+        if(a.tap && Math.hypot(x-a.x,y-a.y)<4)return;
+        a.tap=false;
+        const rate=3.45/Math.min(canvas.clientWidth,canvas.clientHeight);
+        this.drag((x-a.x)*rate,(y-a.y)*rate*.61);
+      } else {
+        const b=[...points.values()].find(p=>p!==a);
+        const zoom=Math.hypot(x-b.x,y-b.y)/Math.max(Math.hypot(a.x-b.x,a.y-b.y),1);
+        this.drag(0,0,zoom);
+      }
+      a.x=x;a.y=y;
+    });
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])on(type,e=>{
+      if(type==='pointerup' && points.get(e.pointerId)?.tap && document.body.classList.contains('ride-clean')){
+        this.action('clean');
+      }
+      points.delete(e.pointerId);
+      if(!points.size)canvas.dataset.cursor='';
+    });
+    on('pointerleave',()=>{});
+    on('wheel',e=>{
+      e.preventDefault();
+      this.drag(0,0,Math.exp(-clamp(e.deltaY*(e.deltaMode?.03:.00125),-.27,.27)));
+    });
+    const key=e=>{
+      if(e.metaKey||e.ctrlKey||e.altKey)return;
+      switch(e.key){
+        case 'Escape':this.escape();break;
+        case ' ':if(!e.repeat)this.action('play');break;
+        case 'ArrowLeft': this.drag(-.15,0);break;
+        case 'ArrowRight':this.drag(.15,0);break;
+        case 'ArrowUp':this.drag(0,.1);break;
+        case 'ArrowDown':this.drag(0,-.1);break;
+        case '+':case '=':this.drag(0,0,1.14);break;
+        case '-':this.drag(0,0,.88);break;
+        case '0':case 'Home':
+          this.studio.ride.director.switchTo('film',reduced.matches);
+          this.cameraLabel();this.studio.request();break;
+        default:return;
+      }
+      e.preventDefault();
+    };
+    on('keydown',key);
+    // Let a direct link take keyboard shortcuts without stealing initial
+    // focus from Safari or painting a focus ring around the entire viewport.
+    window.addEventListener('keydown',e=>{
+      if(!this.studio.ride || e.target!==document.body || $('#modal').open)return;
+      key(e);
+      if(e.defaultPrevented)e.stopPropagation();
+    },true);
+    $('#ride-cameras').addEventListener('keydown',e=>{
+      const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-2,ArrowDown:2}[e.key];
+      if(!step)return;
+      const options=[...$('#ride-cameras').querySelectorAll('button')];
+      options[(options.indexOf(e.target)+step+options.length)%options.length].focus({preventScroll:true});
+      e.preventDefault();
+    });
+    document.addEventListener('visibilitychange',()=>{
+      const {ride}=this.studio;
+      if(ride){
+        ride.last=undefined;ride.foley.update(ride);
+        if(!document.hidden)this.studio.request();
+      }
+    });
+  }
+}

@@ -28,4 +28,4 @@ for(let c=0;c<brightness.length;c++) {
   out[size+c*2]=encode(scale*red[c]);
   out[size+c*2+1]=encode(scale*blue[c]);
 }
-await writeFile('src/studio.bin',gzipSync(out,{level:9}));
+await writeFile(process.argv[3] || 'src/studio.bin',gzipSync(out,{level:9}));

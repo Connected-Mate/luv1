@@ -327,7 +327,8 @@ export class Studio {
   }
   render(time = performance.now()) {
     this.frame = 0;
-    if (this.immersive) return;
+    if (this.immersive || this.deferStudio) return;
+    if (this.ride) { this.ride.render(time);return; }
     const changed = this.tick(time);
     this.fit();
     this.ground.reflect(this.renderer,this.scene,this.camera,!this.photo);

@@ -11,12 +11,13 @@ import {virtualDevice} from './virtual-xr.js';
 let browser, server, url=process.env.STUDIO_URL;
 before(async()=>{
   if (!url) {
-    const types={html:'text/html',css:'text/css',js:'text/javascript',woff2:'font/woff2',wasm:'application/wasm'};
+    const types={html:'text/html',css:'text/css',js:'text/javascript',woff2:'font/woff2',wasm:'application/wasm',
+      bin:'application/octet-stream',webp:'image/webp',mp3:'audio/mpeg'};
     server=createServer(async(req,res)=>{
       const path=new URL(req.url,'http://localhost').pathname;
       const name=path==='/'?'index.html':path.slice(1);
       try {
-        if (!/^((draco|light)\/)?[\w-]+\.\w+$/.test(name)) throw new Error();
+        if (!/^((draco|light|forest)\/)?[\w-]+\.\w+$/.test(name)) throw new Error();
         const file=await readFile(new URL('../docs/'+name,import.meta.url));
         res.writeHead(200,{'content-type':types[name.split('.').pop()]||'application/octet-stream'});
         res.end(file);
@@ -254,4 +255,94 @@ test('Les roues restent en place sur une photo après ouverture ou changement de
   await click('[data-tab=open]');
   await click('[data-act=toggle-all]');
   assert.deepEqual(await contacts(),original);
+});
+
+test('Balade, ralenti, son facultatif, partage et retour au coffre ouvert',async t=>{
+  const {page,click,state,ready}=await visit(t);
+  const resources=()=>page.evaluate(()=>performance.getEntriesByType('resource')
+    .map(e=>new URL(e.name).pathname).filter(name=>name.includes('/forest/')));
+  assert.deepEqual(await resources(),[]);
+  await click('[data-tab=open]');
+  await page.locator('[data-range=left]').fill('63');
+  await click('.joint [data-joint=lid]');
+  const build=state();
+  assert.equal(build.left,63);
+  assert.equal(build.lid,100);
+  await click('#ride-start');
+  await page.waitForSelector('#ride-play');
+  assert.equal(await page.title(),'ANY LUV1 · Balade en forêt');
+  assert.equal(new URL(page.url()).searchParams.get('mode'),'ride');
+  assert.ok((await resources()).some(path=>path.endsWith('bed.bin')));
+  assert.ok((await resources()).every(path=>!path.endsWith('.mp3')));
+  assert.ok(!await page.locator('#place-button').isVisible());
+  await page.keyboard.press('Space');
+  assert.equal(await page.locator('#ride-play').getAttribute('aria-label'),'Lecture');
+  await click('#ride-speed');await click('#ride-speed');
+  assert.equal(await page.locator('#ride-speed').innerText(),'0,25×');
+  await click('#ride-shot');
+  await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  assert.match(await page.locator('#ride-shot').innerText(),/Roue/);
+  await click('#ride-audio');
+  await page.waitForSelector('#ride-audio[aria-pressed=true][aria-busy=false]');
+  assert.equal((await resources()).filter(path=>path.endsWith('.mp3')).length,3);
+  await click('[data-lang=en]');
+  assert.equal(await page.locator('#ride-speed').innerText(),'0.25×');
+  await click('#ride-share');
+  const shared=new URL(await page.locator('#permalink').inputValue());
+  assert.equal(shared.searchParams.get('lens'),'wheel');
+  assert.equal(shared.searchParams.get('rate'),'0.25');
+  assert.equal(shared.searchParams.get('paused'),'1');
+  assert.deepEqual(decode(shared.hash),build);
+  const png=await download(page,'[data-act=save]');
+  assert.equal(png.toString('hex',0,8),'89504e470d0a1a0a');
+  assert.ok(png.length>100000);
+  await page.goto(shared.href);
+  await ready();await page.waitForSelector('#ride-play');
+  assert.equal(await page.locator('#ride-audio').getAttribute('aria-pressed'),'false');
+  assert.equal(await page.locator('#ride-play').getAttribute('aria-label'),'Play');
+  assert.match(await page.locator('#ride-shot').innerText(),/Wheel/);
+  await click('#ride-clean');assert.ok(!await page.locator('#ride-share').isVisible());
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#ride-share').isVisible());
+  await page.locator('#view').press('ArrowLeft');
+  assert.match(await page.locator('#ride-shot').innerText(),/Free/);
+  await page.keyboard.press('Home');
+  assert.match(await page.locator('#ride-shot').innerText(),/Cinema/);
+  await page.keyboard.press('Escape');
+  assert.equal(new URL(page.url()).search,'?lang=en');
+  assert.deepEqual(state(),build);
+  await click('[data-tab=open]');
+  assert.equal(await page.locator('[data-range=left]').inputValue(),'63');
+  assert.equal(await page.locator('[data-range=lid]').inputValue(),'100');
+  assert.ok(await page.locator('#place-button').isVisible());
+});
+
+test('Les liens de balade respectent la réduction des animations et les pneus tout-terrain sur mobile',async t=>{
+  const {page,click,state,ready}=await visit(t,true);
+  await page.goto(new URL('?mode=ride&lang=fr#v1.h7.ia',url).href);
+  await ready();await page.waitForSelector('#ride-play');
+  assert.equal(state().tyres,10);
+  assert.equal(state().fork,7);
+  assert.equal(await page.locator('#ride-play').getAttribute('aria-label'),'Lecture');
+  await page.keyboard.press('Space');
+  assert.equal(await page.locator('#ride-play').getAttribute('aria-label'),'Pause');
+  await page.locator('#ride-shot').tap();
+  await page.locator('[data-lens=rear]').tap();
+  await page.setViewportSize({width:320,height:568});
+  await page.waitForFunction(()=>document.querySelector('#view').width<=640);
+  const box=await page.locator('#ride-clean').boundingBox();
+  assert.ok(box.x>=0 && box.x+box.width<=320);
+  await click('#ride-clean');
+  await page.touchscreen.tap(155,290);
+  assert.ok(await page.locator('#ride-play').isVisible());
+  await click('#ride-exit');
+  await click('#ride-small');
+  await page.waitForSelector('#ride-play');
+  await page.setViewportSize({width:844,height:390});
+  await page.waitForFunction(()=>document.querySelector('#view').width>=844);
+  assert.equal(await page.evaluate(()=>document.querySelector('#view').getContext('webgl2').getError()),0);
+  await click('#ride-exit');
+  assert.equal(state().tyres,10);
+  assert.equal(new URL(page.url()).hash,'#v1.h7.ia');
 });

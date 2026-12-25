@@ -121,20 +121,22 @@ export class Space {
       area.innerHTML=button('try-export',t('Réessayer l’export USDZ','Retry USDZ export'),'quiet');
     }
   }
-  share() {
-    this.dialog(t('Partager le LUV1','Share your LUV1'),`<canvas class="thumb" width="600" height="354" aria-hidden="true"></canvas>
+  share(url=location.href) {
+    const riding=this.studio.ride;
+    this.dialog(riding?t('Partager la balade','Share ride'):t('Partager le LUV1','Share your LUV1'),`<canvas class="thumb" width="600" height="354" aria-hidden="true"></canvas>
       <input class="link" id="permalink" type="text" readonly aria-label="${t('Lien de la configuration','Configuration link')}">
       ${button('copy',copyLabel(),'primary')}
       ${navigator.share?button('native-share',t('Partager…','Share…')):''}
       ${button('save',t('Enregistrer la vue','Save image'),'quiet')}`);
-    $('#permalink').value=location.href;
+    $('#permalink').value=url;
     $('#permalink').onfocus=e=>e.target.select();
-    preview(this.studio,$('dialog .thumb'),'current');
+    if(riding)riding.capture($('dialog .thumb'),true);
+    else preview(this.studio,$('dialog .thumb'),'current');
     this.studio.request();
   }
   async copy(el) {
     try {
-      await navigator.clipboard.writeText(location.href);
+      await navigator.clipboard.writeText($('#permalink')?.value || location.href);
       el.innerHTML=icon('tick')+t('Lien copié','Link copied');
       setTimeout(()=>{if(el.isConnected) el.innerHTML=icon('link')+copyLabel();},2000);
     } catch {
@@ -188,6 +190,13 @@ export class Space {
   async save() {
     const {studio:s,image}=this;
     const output=document.createElement('canvas');
+    if(s.ride){
+      s.ride.capture(output);
+      const file=await new Promise(r=>output.toBlob(r,'image/png'));
+      if(file)saveAs(file,t('LUV1-Balade.png','LUV1-Ride.png'));
+      else this.ui.note(t('Impossible d’enregistrer cette vue.','Could not save this view.'));
+      return;
+    }
     const g=output.getContext('2d');
     const {width:w,height:h}=s.canvas;
     output.width=w;output.height=h;
@@ -227,7 +236,7 @@ export class Space {
       case 'share':this.share();break;
       case 'copy':this.copy(el);break;
       case 'native-share':
-        try {await navigator.share({title:'ANY LUV1',url:location.href});}
+        try {await navigator.share({title:document.title,url:$('#permalink')?.value || location.href});}
         catch(e){if(e.name!=='AbortError') this.copy(el);}
         break;
       case 'photo':$('#photo-input').click();break;

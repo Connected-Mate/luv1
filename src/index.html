@@ -36,6 +36,8 @@
             <button type="button" lang="fr" aria-label="FR · Français" aria-pressed="true" data-lang="fr">FR</button>
             <button type="button" lang="en" aria-label="EN · English" aria-pressed="false" data-lang="en">EN</button>
           </div>
+          <button data-act="ride" class="ride-entry" id="ride-start" disabled></button>
+          <button data-ride="exit" id="ride-exit" class="primary"></button>
           <button data-act="place" class="primary" id="place-button" disabled></button>
           <button data-act="exit-space" class="primary" id="exit-space">Quitter</button>
         </div>
@@ -48,6 +50,20 @@
       <div id="tooltip" hidden></div>
       <svg id="guides" aria-hidden="true" hidden></svg>
       <div id="space-tools" hidden></div>
+      <div id="ride-tools" hidden>
+        <div id="ride-progress" role="status"><i></i><span></span></div>
+        <div id="ride-tray" role="group">
+          <div id="ride-cameras" role="group" hidden></div>
+          <button id="ride-play" data-ride="play"></button>
+          <button id="ride-speed" data-ride="speed"></button>
+          <button id="ride-audio" data-ride="sound" aria-pressed="false"></button>
+          <i></i>
+          <button id="ride-shot" data-ride="camera" aria-controls="ride-cameras" aria-expanded="false"></button>
+          <i></i>
+          <button id="ride-share" data-ride="share"></button>
+          <button id="ride-clean" data-ride="clean" aria-pressed="false"></button>
+        </div>
+      </div>
       <div id="bottom">
         <section id="controls" aria-label="Personnalisation">
           <div id="choices"></div>
@@ -62,6 +78,7 @@
           <button data-act="reset" id="reset" class="utility" aria-label="Réinitialiser"></button>
           <button data-act="expand" id="expand" class="utility" aria-pressed="false" aria-label="Agrandir"></button>
         </div>
+        <button data-act="ride" class="ride-entry" id="ride-small" disabled></button>
         <div class="helpers end">
           <button data-act="specs" id="spec-button" class="utility" aria-controls="drawer" aria-expanded="false" aria-label="Dimensions"></button>
           <button data-act="share" id="share" class="utility" aria-label="Partager"></button>

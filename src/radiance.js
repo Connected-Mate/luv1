@@ -1,7 +1,7 @@
 import {DataTexture, DataUtils, HalfFloatType, LinearFilter, RepeatWrapping, RGBAFormat} from 'three';
 
-export async function lightProbe() {
-  const request = await fetch(new URL('./studio.bin?v='+__LIGHT_VERSION__,import.meta.url));
+export async function lightProbe(url=new URL('./studio.bin?v='+__LIGHT_VERSION__,import.meta.url)) {
+  const request = await fetch(url);
   if (!request.ok) throw new Error('Lighting probe unavailable');
   const stream=request.body.pipeThrough(new DecompressionStream('gzip'));
   const packed=new Uint8Array(await new Response(stream).arrayBuffer());

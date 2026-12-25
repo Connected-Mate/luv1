@@ -454,3 +454,127 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   #space-tools { gap:5px }
   #space-tools .small-action,.top-actions #exit-space { padding:0 11px; gap:5px; font-size:12px }
 }
+
+/* Forest ride */
+.ride-entry {
+  display:inline-flex; align-items:center; justify-content:center; gap:9px;
+  height:47px; padding:0 20px; white-space:nowrap; border-radius:40px;
+  background:#ffffff7d; border:1px solid #fff9; box-shadow:0 1px 5px #00000005;
+  -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
+}
+#ride-start {margin-right:-13px}
+#ride-small, #ride-exit, :is(.immersive,.photo,.showcase,.riding) .ride-entry,
+.riding :is(#place-button,#bottom,#markers,#guides), .ride-clean header {display:none}
+.riding #ride-exit {display:flex; background:#fff; color:#161815; gap:9px}
+.riding :is(header,h1,.languages) {color:white}
+.riding :is(.languages,h1)::before {display:none}
+.riding .brand img {filter:brightness(0) invert(1)}
+.riding .brand::after,.riding .languages button+button::before {background:#fff7}
+.riding .languages button {color:#eeeeed}
+.riding .languages button[aria-pressed=true] {color:white}
+.riding .languages {
+  -webkit-backdrop-filter:blur(15px);backdrop-filter:blur(15px);
+  background:#0b0f0d7d; border-radius:40px;
+}
+#ride-tools {
+  position:absolute; inset:0; color:white; pointer-events:none;
+  background:linear-gradient(180deg,#0b0d0e85,transparent 23%,transparent 74%,#0b0d0e45);
+}
+.ride-clean #ride-tools {background:none}
+.riding #view {cursor:grab}
+.riding #view[data-cursor=grabbed] {cursor:grabbing}
+.riding #backdrop {background:#2c2f2c}
+.preparing #view {opacity:.19}
+.riding:not(.preparing) #view {animation:ride-in .48s ease both}
+@keyframes ride-in {from { opacity:.19 } to { opacity:1 }}
+#ride-progress {display:none}
+.preparing #ride-progress {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;font-size:13px;font-weight:510;white-space:nowrap}
+#ride-progress i {width:18px;height:18px;border:2px solid #fff6;border-top-color:white;border-radius:50%;animation:ride-spinner .87s linear infinite}
+@keyframes ride-spinner {to {transform:rotate(360deg)}}
+#ride-tray,#ride-cameras {
+  background:#0d110fbe; border:1px solid #ffffff3b; box-shadow:0 6px 24px #0002;
+  -webkit-backdrop-filter:blur(24px) saturate(1.35);backdrop-filter:blur(24px) saturate(1.35);
+  position:absolute; pointer-events:auto;
+}
+#ride-tray {
+  bottom:var(--foot);left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:2px;border-radius:44px;
+  width:max-content;max-width:calc(100vw - 20px);padding:6px 10px 6px 6px;
+}
+.preparing #ride-tray {display:none}
+#ride-tray button {flex:none;display:inline-flex;align-items:center;justify-content:center;height:45px;min-width:45px;border-radius:50px;color:#fff;gap:9px}
+#ride-tray button:active {background:#ffffff35;transform:scale(.94)}
+#ride-tray #ride-play {background:white;color:#101310}
+#ride-tray #ride-play .glyph {width:22px;height:22px;fill:currentColor;stroke-width:2.9}
+#ride-tray #ride-speed {font-variant-numeric:tabular-nums;width:58px;font-size:14px;font-weight:580}
+#ride-audio[aria-busy=true] .glyph {display:none}
+#ride-audio[aria-busy=true]::after {content:"";width:14px;height:14px;border:2px solid #fff6;border-top-color:white;border-radius:50%;animation:ride-spinner .87s linear infinite}
+#ride-tray>i {display:block;width:1px;height:18px;background:#fff3;margin:0 5px}
+#ride-tray #ride-shot {padding:0 10px;font-size:13px;gap:8px;min-width:122px}
+#ride-shot .glyph:last-child {width:15px;height:15px;transform:rotate(180deg)}
+#ride-shot[aria-expanded=true] .glyph:last-child {transform:none}
+#ride-cameras {display:grid;grid-template-columns:repeat(2,1fr);gap:4px;padding:8px;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);border-radius:24px;width:min(308px,95vw);background:#101310ed}
+#ride-tray #ride-cameras button {justify-content:flex-start;padding:0 12px;font-size:13px;border-radius:17px}
+#ride-tray #ride-cameras button[aria-pressed=true] {color:#151815;background:#fff}
+#ride-cameras .glyph+.glyph {width:16px;margin-left:auto}
+.ride-clean #ride-tray {padding:0;left:auto;right:var(--edge);transform:none;opacity:.5}
+.ride-clean #ride-tray > :not(#ride-clean) {display:none}
+.ride-clean #ride-tray:has(:focus-visible) {opacity:1}
+.riding dialog .thumb {border-radius:13px;object-fit:contain;aspect-ratio:auto;width:auto;height:auto;max-width:100%;max-height:33dvh}
+.riding #ride-tray button:focus-visible {outline-color:#fff;outline-offset:1px}
+@media (hover:hover) {
+  .ride-clean #ride-tray:hover {opacity:1}
+  .ride-entry:hover {background:#fff}
+  #ride-tray button:hover {background:#ffffff20}
+  #ride-tray #ride-play:hover,.riding #ride-exit:hover {background:#e8ebe5}
+}
+@media(max-width:760px),(max-aspect-ratio:4/5) {
+  #ride-start {margin:0;height:42px;padding:0 15px;gap:7px;font-size:13px}
+}
+@media(max-width:540px) and (orientation:portrait) {
+  #ride-start {display:none}
+  body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) #ride-small {
+    position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 17px);display:flex;
+    height:41px;padding:0 16px;font-size:12px;gap:7px;
+  }
+}
+@media(max-width:380px) and (orientation:portrait) {
+  body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) #ride-small {height:38px;padding:0 11px;gap:6px}
+}
+@media(max-height:690px) and (orientation:portrait) {
+  body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) #ride-small {bottom:calc(100% + 5px)}
+}
+@media(max-height:530px) and (orientation:landscape) {
+  .riding dialog {width:min(650px,calc(100vw - 54px));padding:16px 21px}
+  .riding dialog h2 {margin-top:0;font-size:21px}
+  .riding dialog .close {right:14px;top:10px}
+  .riding #modal-content {display:grid;grid-template-columns:1.2fr 1fr;column-gap:18px;align-items:center}
+  .riding dialog .thumb {grid-row:1/5;max-height:50dvh;margin:0 auto}
+  .riding dialog .link {min-width:0;margin:0;padding:9px 12px}
+  .riding dialog :is(.primary,.secondary,.quiet) {height:38px;margin-top:5px}
+  #ride-start {height:36px;font-size:12px;padding:0 14px}
+  #ride-start .glyph {width:18px}
+  #ride-tray {padding:4px 6px 4px 4px;bottom:max(9px,env(safe-area-inset-bottom))}
+  #ride-tray button {height:37px;min-width:38px}
+  #ride-cameras {bottom:calc(100% + 6px)}
+}
+@media(max-width:540px) and (orientation:landscape) {
+  #ride-start {width:40px;height:36px;font-size:0;gap:0;padding:0}
+}
+@media(max-width:445px) {
+  #ride-tray {padding:5px 7px 5px 5px;gap:0}
+  #ride-tray button {height:43px;min-width:43px;gap:6px}
+  #ride-tray #ride-speed {width:53px;font-size:13px}
+  #ride-tray #ride-shot {min-width:107px;gap:6px;padding:0 6px}
+  #ride-tray>i {margin:0 3px}
+}
+@media(max-width:375px) {
+  #ride-tray>i {margin:0}
+  #ride-tray #ride-shot {min-width:96px;font-size:12px}
+  #ride-shot .glyph:last-child {display:none}
+}
+@media(max-width:353px) {
+  #ride-tray #ride-shot {min-width:47px}
+  #ride-shot span {display:none}
+  #ride-shot .glyph:last-child {display:block}
+}

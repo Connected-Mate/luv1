@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFile} from 'node:fs/promises';
+import {Director,presets} from '../src/trail/director.js';
+import {rideLink,restoreRide,studioLink} from '../src/trail/link.js';
+import {FRONT,REAR,LENGTH,NX,NZ,PITCH,SPEED,TAU,lane,makeTrack,smooth} from '../src/trail/track.js';
+
+const bed=await readFile(new URL('../src/forest/bed.bin',import.meta.url));
+const track=makeTrack(bed);
+const near=(a,b,tol=1e-6)=>assert.ok(Math.abs(a-b)<tol,`${a} ≠ ${b}`);
+const delta=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
+
+test('Le relief et la suspension sont continus au raccord du chemin',()=>{
+  assert.equal(track.data.length,NX*NZ*4);
+  assert.throws(()=>makeTrack(bed.subarray(5)));
+  near(LENGTH/SPEED,15);
+  for(const x of [0,.5,9.3,36,95.997,-45.45]){
+    near(lane(x+LENGTH),lane(x));
+    near(track.bed(x,-.3),track.bed(x-LENGTH,-.3));
+    const a=track.pose(x),b=track.pose(x+LENGTH*13);
+    for(const k of Object.keys(a))near(a[k],b[k]);
+  }
+  const last=track.pose(LENGTH-.00001);
+  const first=track.pose(.00001);
+  for(const k of Object.keys(last))near(last[k],first[k],.00025);
+});
+
+test('Chaque roue suit la terre et rencontre les flaques à son propre point de contact',()=>{
+  let split=0,flooded=0,dry=0,totalBumps=0;
+  let previous=track.pose(-PITCH);
+  for(let i=0;i<NX;i++){
+    const d=i*PITCH,pose=track.pose(d);
+    const {front,rear,frontX,rearX,heave,lean,yaw,pitch,wetFront,wetRear}=pose;
+    assert.ok(Math.max(Math.abs(front),Math.abs(rear),Math.abs(heave))<.09);
+    assert.ok(Math.abs(lean)<=.105 && Math.abs(yaw)<.31 && Math.abs(pitch)<.05);
+    assert.ok(Math.abs(previous.heave-heave)<.0025);
+    near((rearX-frontX)/Math.cos(yaw),REAR-FRONT);
+    near(wetFront,smooth(.036,-.018,track.bed(frontX-d)));
+    near(wetRear,smooth(.036,-.018,track.bed(rearX-d)));
+    if(Math.abs(wetFront-wetRear)>.62)split++;
+    if(wetFront>.72 && wetRear>.72)flooded++;
+    if(wetFront<.05 && wetRear<.05)dry++;
+    totalBumps+=Math.abs(previous.heave-heave);
+    previous=pose;
+  }
+  assert.ok(split>100 && dry>100 && flooded>60 && totalBumps>1);
+});
+
+test('La rotation tient compte des courbes et la direction suit la tangente de la trace avant',()=>{
+  assert.ok(track.travel(LENGTH)>LENGTH);
+  near(track.travel(0),0);
+  for(let i=0;i<NX;i+=4){
+    const d=i*PITCH,{yaw,steer,frontX}=track.pose(d);
+    const x=frontX-d;
+    near(yaw+steer,-Math.atan2(lane(x+.1)-lane(x-.1),.2));
+    const arc=track.travel(d+PITCH)-track.travel(d);
+    assert.ok(arc>PITCH-1e-8 && arc<1.05*PITCH);
+    near(track.travel(d+LENGTH)-track.travel(d),track.travel(LENGTH));
+  }
+});
+
+test('La caméra fait le tour en trente secondes et cadre la roue dans une flaque',()=>{
+  const d=new Director();
+  let prev=d.tick(0,0),sweep=0;
+  for(let i=1;i<=1800;i++){
+    const next=d.tick(i/60,1/60);
+    assert.ok(Math.abs(next.zoom-prev.zoom)<.031);
+    const turn=delta(next.az,prev.az);
+    assert.ok(turn>=0 && turn<.012);
+    sweep+=turn;
+    prev=next;
+  }
+  near(sweep,TAU);
+  const cut=d.tick(8.35,0);
+  assert.ok(cut.x>.62 && cut.y<.4 && cut.zoom>1.92);
+  assert.ok(track.pose(8.35*SPEED).wetRear>.55);
+  assert.ok(d.tick(14.5,0).el>Math.PI/4);
+  d.switchTo('side',true);d.tick(0,0);
+  d.switchTo('film');
+  for(let i=0;i<60;i++){
+    const start=d.current.az;
+    const c=d.tick(20.8+i/60,1/60);
+    assert.ok(Math.abs(delta(c.az,start))<.14);
+  }
+  assert.equal(d.from,null);
+});
+
+test('Le partage restaure la caméra, le mouvement et les réglages sans réactiver le son',()=>{
+  for(const lens of ['film',...Object.keys(presets),'orbit']){
+    const source={director:new Director(),speed:.25,time:18.756,playing:false};
+    if(lens!=='orbit')source.director.switchTo(lens,true);
+    source.director.tick(source.time,0);
+    if(lens==='orbit')source.director.drag(.4,.13,1.3);
+    const start='https://example.org/luv1/?lang=fr#v1.h7.ia.u17';
+    const link=new URL(rideLink(new URL(start),source));
+    assert.equal(link.searchParams.get('mode'),'ride');
+    assert.equal(link.searchParams.has('sound'),false);
+    const target={director:new Director(),speed:1,time:0,playing:true};
+    restoreRide(link,target);
+    assert.equal(target.director.mode,lens);
+    assert.equal(target.time,source.time);
+    assert.equal(target.speed,source.speed);
+    assert.equal(target.playing,false);
+    for(const k of Object.keys(source.director.current))near(target.director.current[k],source.director.current[k],1e-5);
+    assert.equal(studioLink(link).href,start);
+  }
+});
+
+test('Les liens invalides restent dans les limites de la vue 3D',()=>{
+  for(const input of ['lens=constructor','lens=orbit&pose=1,2,-1,NaN,3','lens=orbit&pose=.,1,2,3','lens=__proto__']) {
+    const target={director:new Director(),speed:1,time:0,playing:true};
+    restoreRide(new URL('https://example.org/?at=Infinity&rate=-4&'+input),target);
+    assert.equal(target.time,0);assert.equal(target.speed,1);
+    assert.equal(target.director.mode,'film');
+  }
+  const d=new Director();
+  d.drag(21,51,200);assert.equal(d.current.zoom,3.8);assert.ok(d.current.el<Math.PI/2);
+  d.drag(0,-82,.001);assert.equal(d.current.zoom,.82);assert.equal(d.current.x,0);
+})

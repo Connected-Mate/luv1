@@ -3,6 +3,7 @@ import {availableZones, defaults, decode, encode, labels, openingAngles, update,
 import {access, allLabel, angles, dimensions, equipment, paintOptions, quickColors, specifications} from './panels.js';
 import {guides, markJoints, preview} from './annotations.js';
 import {Space} from './space.js';
+import {RideUI} from './trail/controls.js';
 import {chooseLanguage,hingeText,language,percent,t,term} from './language.js';
 import {localise,navigation,drawerTitle,graphicsError,expandButton,detailButton} from './interface.js';
 
@@ -10,7 +11,7 @@ const $ = s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const {body}=document, drawer=$('#drawer'), content=$('#drawer-content'), choices=$('#choices');
 const pins=$$('.pin'), overlay=$('#overlay'), modal=$('#modal');
 let studio, space, state=decode(location.hash), settled=state, tab='colors', zone='body', view='main';
-let group=0, revision=0, noteTimer=0, saveTimer=0, lastFocus;
+let group=0, revision=0, noteTimer=0, saveTimer=0, lastFocus, rideUI;
 
 const brand = $('.brand img');
 brand.onload = () => $('.brand').classList.add('loaded');
@@ -139,6 +140,7 @@ function setLanguage(next) {
   $('#note').hidden=true; $('#a11y').textContent='';
   space?.invalidate();
   localise();
+  if(rideUI?.active){rideUI.localise();return;}
   drawChoices(); drawPanel();
   studio?.request();
 }
@@ -192,6 +194,7 @@ async function configure(changes, {quiet=false, fromLink=false}={}) {
     if (body.dataset.drawer!=='specs') drawPanel();
   }
   body.dataset.busy='true';
+  for(const entry of $$('.ride-entry')) entry.disabled=true;
   $('#share').disabled=$('#place-button').disabled=true;
   try {
     const ok=await studio.setConfig(state,first);
@@ -225,6 +228,11 @@ async function configure(changes, {quiet=false, fromLink=false}={}) {
     if (stamp===revision) {
       body.dataset.busy='false';
       $('#share').disabled=$('#place-button').disabled=!studio.config;
+      for(const entry of $$('.ride-entry'))entry.disabled=!studio.config;
+      if(studio.config && rideUI.direct) {
+        rideUI.direct=false;
+        rideUI.start(true);
+      }
     }
   }
 }
@@ -273,6 +281,7 @@ for (const pin of pins) {
 function action(name,el) {
   switch(name) {
     case 'retry': location.reload(); break;
+    case 'ride':save();rideUI.start();break;
     case 'place': case 'share':
       save(); space?.action(name,el);
       break;
@@ -303,7 +312,8 @@ document.addEventListener('click', e=>{
   if (!button || button.disabled) return;
   tooltip(null);
   const {tab:section,act,joint,tone,key,value,view:angle,lang}=button.dataset;
-  if (lang) setLanguage(lang);
+  if(button.dataset.ride)rideUI.action(button.dataset.ride,button);
+  else if (lang) setLanguage(lang);
   else if (section) selectTab(section);
   else if (joint) toggle(joint,!button.classList.contains('pin'));
   else if (act) action(act,button);
@@ -366,6 +376,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('keydown',e=>{
   if (e.key!=='Escape' || modal.open) return;
+  if(rideUI?.active){rideUI.escape();return;}
   if (!drawer.hidden) panel(null);
   else if(body.classList.contains('showcase'))showcase();
   else if (studio?.photo) space.action('exit-space');
@@ -376,7 +387,12 @@ modal.addEventListener('click',e=>{
   const r=modal.getBoundingClientRect();
   if (e.clientX<r.left || e.clientY<r.top || e.clientX>r.right || e.clientY>r.bottom) modal.close();
 });
-window.addEventListener('hashchange',()=>configure(decode(location.hash),{fromLink:true}));
+window.addEventListener('hashchange',async()=>{
+  const active=rideUI?.active;
+  if(active)rideUI.exit();
+  await configure(decode(location.hash),{fromLink:true});
+  if(active)rideUI.start(true);
+});
 new ResizeObserver(()=>{
   if (!drawer.hidden) body.style.setProperty('--sheet',drawer.offsetHeight+'px');
 }).observe(drawer);
@@ -390,6 +406,9 @@ function start() {
   try {
     studio=new Studio($('#view'),$('#aperture'));
     space=new Space(studio,{state:()=>state, note, selectTab, panel, tap, overlay, modal});
+    rideUI=new RideUI(studio,{space,panel,note,refresh(){
+      localise();drawChoices();drawPanel();
+    }});
   } catch(e) {
     console.error(e);
     $('#problem p').textContent=graphicsError();

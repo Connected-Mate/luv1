@@ -1,6 +1,6 @@
 # ANY LUV1 en 3D
 
-[Français](https://connected-mate.github.io/luv1/?lang=fr) · [English](https://connected-mate.github.io/luv1/?lang=en) · [Coffre ouvert](https://connected-mate.github.io/luv1/?lang=fr#v1.u2s.v2s.w2s)
+[Studio FR](https://connected-mate.github.io/luv1/?lang=fr) · [English](https://connected-mate.github.io/luv1/?lang=en) · [Coffre ouvert](https://connected-mate.github.io/luv1/?lang=fr#v1.u2s.v2s.w2s) · [Balade tout-terrain](https://connected-mate.github.io/luv1/?mode=ride&lang=fr#v1.h7.ia) · [Forest ride](https://connected-mate.github.io/luv1/?mode=ride&lang=en#v1.h7.ia)
 
 Configurateur indépendant de la moto électrique à coffre central de 120 L. La page affiche directement la moto. On peut la faire pivoter, zoomer et toucher les pièces. Les deux portes standard et la trappe disposent chacune d’un curseur d’ouverture. La fiche technique recalcule l’encombrement de la maquette avec les accessoires montés.
 
@@ -11,6 +11,17 @@ Configurateur indépendant de la moto électrique à coffre central de 120 L. La
 3. Le bouton aux quatre coins masque les commandes. Touchez-le à nouveau pour les retrouver. Au clavier, utilisez les flèches, les touches + et −, Début et Échap.
 
 **FR / EN** conserve la configuration et l’angle de vue. Le choix explicite de langue est mémorisé sur cet appareil. Un lien avec `?lang=fr` ou `?lang=en` a priorité. Les commandes de configuration du fichier Apple suivent la langue choisie lors de l’export.
+
+## Voir la moto rouler
+
+**Balade** lance une animation sans pilote sur un chemin forestier. La caméra fait le tour de la moto en 30 secondes et plonge vers la roue arrière au passage d’une flaque. Le lien [Roue au ralenti](https://connected-mate.github.io/luv1/?mode=ride&lang=fr&lens=wheel&rate=0.25&at=8.35#v1.h7.ia) démarre directement à cet endroit avec la fourche Cross et les pneus tout-terrain. Si la réduction des animations est activée sur l’appareil, les liens s’ouvrent en pause.
+
+- **Cinéma** propose aussi les vues profil, avant, arrière et roue. Faites glisser la moto pour placer la caméra librement, puis pincez ou utilisez la molette pour zoomer. La touche Début reprend le mouvement de caméra.
+- **1×** passe à la moitié puis au quart de la vitesse. Le haut-parleur active les bruits de forêt, de roulement et d’eau. Le son reste facultatif. La barre d’espace commande la lecture lorsque la scène a le focus.
+- **Partager** conserve la configuration, le moment, la caméra, la vitesse et la pause. **Enregistrer la vue** produit une image PNG sans interface.
+- **Studio** ou Échap ramène à la moto propre avec ses réglages d’ouverture. Les compartiments se ferment temporairement pendant la balade.
+
+La conduite sans pilote est une mise en scène 3D. Elle ne représente aucune fonction de conduite autonome du LUV1. Le relief et les réactions des suspensions sont illustratifs. La forêt et les projections restent dans la balade, y compris si l’on revient au studio pour lancer la réalité augmentée ou produire un USDZ.
 
 ## Essayer la moto chez soi
 
@@ -23,6 +34,8 @@ Configurateur indépendant de la moto électrique à coffre central de 120 L. La
 
 Drag to rotate, pinch or scroll to zoom. Select the multicolour swatch, choose a part and tap the magnifier to inspect its finish. The temporary inspection pose does not alter the saved configuration. Use **Openings** to position each door and the hatch. The ruler shows the dimensions of your build.
 
+Select **Ride** to watch your build move along a muddy forest trail. Use **Cinema** for camera angles, drag for a free orbit, or open the [rear wheel in slow motion](https://connected-mate.github.io/luv1/?mode=ride&lang=en&lens=wheel&rate=0.25&at=8.35#v1.h7.ia). Tap **1×** for half or quarter speed and the speaker to enable sound. Share a moment or save a still image. **Studio** brings back the clean bike and your door settings. The riderless sequence is a visual simulation. It makes no claim about autonomous driving or real-world performance.
+
 Choose **View in AR** on a compatible phone. In Safari, use **Place at full size** and the Quick Look configuration menu. On compatible WebXR devices, aim at the floor and choose **Place here**. You can also try a photo and adjust the scale manually. The photo stays on your device. The viewer is independent of ANY Mobility. Dimensions and finishes are indicative.
 
 ## Fidélité et sources
@@ -32,6 +45,8 @@ Choose **View in AR** on a compatible phone. In Safari, use **Place at full size
 Les géométries sont conservées en mètres avec les pivots et pistes de rotation fournis. Le mouvement de la trappe ajourée, sans piste propre, reprend la course de la trappe pleine sur son pivot. Les poches suivent l’angle de la porte. L’éclairage, les matériaux et les teintes libres sont des choix de visualisation. Les combinaisons proposées ne garantissent pas la disponibilité commerciale.
 
 Le studio combine la lumière de [Studio Small 09 de Sergej Majboroda](https://polyhaven.com/a/studio_small_09), diffusé par Poly Haven sous [CC0](https://polyhaven.com/license), et des sources simulées. Les ombres de proximité suivent les éléments mobiles. La selle, les tissus, la peinture et les pneus utilisent des microreliefs à l’échelle de la maquette.
+
+La balade combine les relevés [Brown Mud 03](https://polyhaven.com/a/brown_mud_03) et [Muddy Tracks](https://polyhaven.com/a/muddy_tracks) avec la lumière de [Misty Pines](https://polyhaven.com/a/misty_pines). Le sol, la position des roues, les éclaboussures et le son partagent les mêmes mesures de hauteur. Les traces et les reflets dans les flaques sont calculés dans le navigateur. Les maillages simplifiés servent uniquement aux ombres et aux reflets. Les bruitages ont été créés avec Sound, montés en boucles puis mixés à la lecture. Voir les [crédits du décor](licenses/Forest.txt).
 
 Sur les appareils WebXR qui proposent [l’estimation de la lumière ambiante](https://www.w3.org/TR/webxr-lighting-estimation-1/), les ombres et la couleur de la lumière s’adaptent à la pièce. Quand l’appareil fournit aussi les reflets, le studio ajuste leur netteté selon la finition de chaque pièce. Ces calculs restent sur le téléphone. Si ces données manquent, la moto conserve son éclairage de studio. Le fichier USDZ emporte les textures de relief, les finitions et les variantes. Le système Apple applique son propre éclairage.
 
@@ -53,11 +68,12 @@ Le serveur de développement écoute sur [127.0.0.1:8021](http://127.0.0.1:8021)
 
 Sur macOS 15 ou ultérieur avec le SDK Apple, télécharger l’USDZ de la version standard fermée en français ou en anglais et lancer `swift tests/realitykit.swift /chemin/vers/ANY-LUV1.usdz`. Ce test charge le catalogue natif de RealityKit et vérifie l’échelle de départ, les ouvertures et le retrait du pare-brise.
 
-Le site statique est compilé depuis `src/` dans `docs/`. GitHub Pages publie ce dossier sur la branche `main`. Le rendu WebGL s’arrête au repos. La création USDZ utilise un worker chargé à la demande. Les [licences des bibliothèques et de la police](docs/licenses.txt) sont livrées avec le site.
+Le site statique est compilé depuis `src/` dans `docs/`. GitHub Pages publie ce dossier sur la branche `main`. Le rendu WebGL s’arrête au repos. La création USDZ utilise un worker chargé à la demande. Le décor est chargé à l’ouverture de la balade. Les trois MP3 sont demandés uniquement après activation du haut-parleur et la sortie libère le contexte audio. Les [licences des bibliothèques et de la police](docs/licenses.txt) sont livrées avec le site.
 
 ### Recalcul facultatif de l’éclairage
 
 La compilation ordinaire utilise les données déjà disponibles dans `src/`.
 
 - `node tools/light.mjs /chemin/vers/studio_small_09_1k.hdr` transforme le panorama 1K de Poly Haven en sonde de lumière. Le fichier source mesure 1024 × 512 pixels.
+- `node tools/light.mjs /chemin/vers/misty_pines_1k.hdr src/forest/forest.bin` prépare la sonde de forêt. Le script facultatif `tools/forest.mjs` utilise Sharp 0.35.6 pour convertir les cartes de Poly Haven en textures WebP et en relevés de hauteur. Les fichiers compilés sont fournis, sans dépendance de production à Sharp.
 - `node tools/cavity.mjs` recalcule les coefficients de visibilité à partir de 512 rayons par sommet. Cette commande nécessite Chrome, un compilateur C++17 et un accès au CDN. Les maillages temporaires sont supprimés à la fin du calcul. Les fichiers `src/light/*.bin` contiennent uniquement des intensités compressées, chargées avec les pièces choisies.

@@ -1,0 +1,41 @@
+import {clamp,TAU} from './track.js';
+import {presets} from './director.js';
+
+// Keep the studio's compact hash intact. Playback belongs to a shared ride,
+// never to the saved build or its AR export.
+export function studioLink(url) {
+  for(const key of ['mode','lens','pose','at','rate','paused'])url.searchParams.delete(key);
+  return url;
+}
+
+export function rideLink(url,{director,speed,time,playing}) {
+  const q=studioLink(url).searchParams;
+  q.set('mode','ride');
+  if(director.mode!=='film')q.set('lens',director.mode);
+  if(director.mode==='orbit') {
+    const {az,el,zoom,x,y}=director.current;
+    q.set('pose',[az,el,zoom,x,y].map(n=>Number(n.toFixed(5))).join(','));
+  }
+  q.set('at',String(Number((time%10800).toFixed(3))));
+  if(speed!==1)q.set('rate',String(speed));
+  if(!playing)q.set('paused','1');
+  return url.href;
+}
+
+export function restoreRide(url,ride) {
+  const q=url.searchParams;
+  const lens=q.get('lens'),speed=Number(q.get('rate')),time=Number(q.get('at'));
+  if(speed===.25 || speed===.5)ride.speed=speed;
+  if(q.get('paused')==='1')ride.playing=false;
+  if(Number.isFinite(time) && time>0 && time<=10800)ride.time=time;
+  const d=ride.director;
+  if(Object.hasOwn(presets,lens))d.switchTo(lens,true);
+  d.tick(ride.time,0);
+  if(lens!=='orbit')return;
+  const values=(q.get('pose')||'').split(',').map(Number);
+  if(values.length!==5 || !values.every(Number.isFinite))return;
+  const [az,el,zoom,x,y]=values;
+  d.mode='orbit';
+  d.current={az:az%TAU,el:clamp(el,-.025,1.44),zoom:clamp(zoom,.82,3.8),
+    x:clamp(x,-.1,.78),y:clamp(y,.32,.65)};
+}
