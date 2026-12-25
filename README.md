@@ -33,4 +33,6 @@ npm run serve
 
 Le serveur de développement écoute sur [127.0.0.1:8021](http://127.0.0.1:8021). Les tests navigateur lancent leur propre serveur éphémère. On peut aussi vérifier un déploiement avec `STUDIO_URL=https://connected-mate.github.io/luv1/ npm run test:browser`. Le scénario WebXR utilise un plan virtuel pour vérifier l’interface et la conservation des réglages. La précision du suivi physique nécessite un appareil réel.
 
+Sur macOS 15 ou ultérieur avec le SDK Apple, télécharger l’USDZ de la version standard fermée et lancer `swift tests/realitykit.swift /chemin/vers/ANY-LUV1.usdz`. Ce test charge le catalogue natif de RealityKit et vérifie l’échelle de départ, les ouvertures et le retrait du pare-brise.
+
 Le site statique est compilé depuis `src/` dans `docs/`. GitHub Pages publie ce dossier sur la branche `main`. Le rendu WebGL s’arrête au repos. La création USDZ utilise un worker chargé à la demande. Les [licences des bibliothèques et de la police](docs/licenses.txt) sont livrées avec le site.

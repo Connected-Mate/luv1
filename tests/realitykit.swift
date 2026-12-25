@@ -1,0 +1,52 @@
+// Verification of a default LUV1 export on macOS 15+ with the Apple SDK.
+// Run with swift tests/realitykit.swift /path/to/ANY-LUV1.usdz
+import Foundation
+import RealityKit
+
+enum Failure: Error {
+    case usage
+    case missingChoice(String)
+    case wrongGeometry(String)
+}
+
+@MainActor
+func checkDefaultFile(_ url: URL) async throws {
+    // Bootstrap the RealityKit engine on the main actor before loading its catalog.
+    let original = try await Entity(contentsOf: url)
+    let size = original.visualBounds(relativeTo: nil).extents
+    guard abs(size.x - 2.14) < 0.01, abs(size.y - 1.27) < 0.01, abs(size.z - 0.76) < 0.01 else {
+        throw Failure.wrongGeometry("Dimensions initiales de la version standard")
+    }
+    let catalog = try await Entity.ConfigurationCatalog(from: url)
+    let sets = catalog.configurationSets
+    for name in ["Porte_gauche", "Porte_droite", "Trappe"] {
+        for pose in ["Fermee", "Mi_ouverte", "Ouverte"] {
+            guard sets[name]?.configurations[pose] != nil else {
+                throw Failure.missingChoice(name + " / " + pose)
+            }
+        }
+    }
+    let open = try await Entity(from: catalog, configurations: [
+        "Porte_gauche": "Ouverte", "Porte_droite": "Ouverte", "Trappe": "Ouverte", "Panneaux": "Acier"
+    ])
+    let midway = try await Entity(from: catalog, configurations: [
+        "Porte_gauche": "Mi_ouverte", "Porte_droite": "Mi_ouverte", "Trappe": "Mi_ouverte",
+        "Panneaux": "Carmin", "Pare_brise": "Sans", "Poignee_passager": "Sans", "Feux": "Arret"
+    ])
+    // RealityKit measures transformed bounding boxes. At intermediate angles these
+    // are larger than the exact vertex bounds in the studio.
+    let wide = open.visualBounds(relativeTo: nil).extents
+    let partial = midway.visualBounds(relativeTo: nil).extents
+    guard abs(wide.z - 1.66) < 0.02, size.z < partial.z, partial.z < wide.z, partial.y < size.y else {
+        throw Failure.wrongGeometry("Ouvertures et retrait du pare-brise")
+    }
+    print("RealityKit a vérifié \(sets.count) groupes, les trois positions et le retrait du pare-brise.")
+}
+
+do {
+    guard CommandLine.arguments.count == 2 else { throw Failure.usage }
+    try await checkDefaultFile(URL(fileURLWithPath: CommandLine.arguments[1]))
+} catch {
+    print("Échec du contrôle RealityKit — \(error)")
+    exit(1)
+}
