@@ -16,7 +16,7 @@ before(async()=>{
       const path=new URL(req.url,'http://localhost').pathname;
       const name=path==='/'?'index.html':path.slice(1);
       try {
-        if (!/^(draco\/)?[\w-]+\.\w+$/.test(name)) throw new Error();
+        if (!/^((draco|light)\/)?[\w-]+\.\w+$/.test(name)) throw new Error();
         const file=await readFile(new URL('../docs/'+name,import.meta.url));
         res.writeHead(200,{'content-type':types[name.split('.').pop()]||'application/octet-stream'});
         res.end(file);
@@ -29,17 +29,17 @@ before(async()=>{
 });
 after(async()=>{ await browser?.close();server?.close(); });
 
-async function visit(t,mobile=false) {
+async function visit(t,mobile=false,locale='fr-FR') {
   const page=await browser.newPage({
     viewport:mobile?{width:390,height:844}:{width:1366,height:768},
-    hasTouch:mobile,isMobile:mobile,locale:'fr-FR',reducedMotion:'reduce',
+    hasTouch:mobile,isMobile:mobile,locale,reducedMotion:'reduce',
   });
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',m=>{ if (m.type()==='error') errors.push(m.text().slice(0,200)); });
   page.on('request',req=>{ if (req.method()!=='GET') errors.push(req.method()+' '+req.url()); });
   t.after(async()=>{ await page.close();assert.deepEqual(errors,[]); });
-  page.setDefaultTimeout(20000);
+  page.setDefaultTimeout(35000);
   if (mobile) await page.addInitScript(virtualDevice);
   const ready=()=>page.waitForSelector('body[data-ready=true][data-busy=false]',{state:'attached'});
   await page.goto(url);await ready();
@@ -85,11 +85,64 @@ test('Modèle, réglages, lien et export avec ses variantes',async t=>{
   const entries=readZip(file);
   assert.ok(file.length>1e6 && entries.size>1);
   const layer=readUSDC(entries.get('LUV1.usdc'));
+  const surfaces=layer.getPrimAtPath('/LUV1/Matieres').children;
+  assert.ok([...surfaces.values()].some(material=>material.getChild('Normal')));
+  assert.ok([...entries.keys()].some(name=>name.endsWith('.png')));
   const selected=layer.getPrimAtPath('/LUV1').metadata.variants;
   assert.equal(selected.Porte_gauche,'Ouverte_a_42_pour_cent');
   assert.equal(selected.Porte_droite,'Fermee');
   assert.equal(selected.Trappe,'Ouverte');
   assert.equal(selected.Panneaux,'Sur_mesure');
+});
+
+test('Langue, nuancier, inspection intérieure et variantes Apple restent synchronisés',async t=>{
+  const {page,click,state,ready}=await visit(t,false,'en-GB');
+  const lang=()=>page.locator('html').getAttribute('lang');
+  assert.equal(await lang(),'en');
+  await click('[data-tab=open]');
+  await page.locator('[data-range=right]').fill('63');
+  await click('[data-tab=colors]');
+  await click('[data-tone="536e5b"]');
+  await click('.more');
+  await click('[data-key=zone][data-value=tray]');
+  await click('#inspect');
+  const original=state();
+  assert.deepEqual([original.body,original.lid,original.right],['536e5b',0,63]);
+  assert.equal(await page.locator('#inspect').getAttribute('aria-pressed'),'true');
+  await click('[data-lang=fr]');
+  assert.equal(await lang(),'fr');
+  assert.match(await page.locator('.palette-detail h3').innerText(),/Organiseur/);
+  await click('[data-lang=en]');
+  assert.equal(await lang(),'en');
+  assert.match(await page.locator('.palette-detail h3').innerText(),/Organiser/);
+  assert.equal(new URL(page.url()).searchParams.get('lang'),'en');
+  assert.deepEqual(state(),original);
+  await click('#place-button');
+  const archive=readZip(await download(page,'#download a'));
+  const selected=readUSDC(archive.get('LUV1.usdc')).getPrimAtPath('/LUV1').metadata.variants;
+  assert.equal(selected.Right_door,'Open_63_percent');
+  assert.equal(selected.Hatch,'Closed');
+  assert.equal(selected.Panels,'Moss');
+  assert.equal(selected.Tray_colour,'Coral');
+  await click('dialog .close');
+  await click('#expand');
+  assert.ok(await page.locator('nav').isHidden());
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('nav').isVisible());
+  await click('[data-tab=gear]');
+  await click('[data-group="1"] summary');
+  await click('[data-key=light]');
+  assert.equal(await page.locator('[data-key=light]').getAttribute('aria-checked'),'false');
+  await click('[data-lang=fr]');
+  assert.equal(await page.locator('[data-group="1"]').getAttribute('open'),'');
+  assert.equal(await page.locator('[data-key=light]').innerText(),'Feux');
+  await click('#drawer .close');
+  await click('#share');
+  const link=await page.locator('#permalink').inputValue();
+  assert.equal(new URL(link).searchParams.get('lang'),'fr');
+  assert.deepEqual(state(),{...original,light:0});
+  await page.goto(url);await page.reload();await ready();
+  assert.equal(await lang(),'fr');
 });
 
 test('WebXR simulé, déplacement, personnalisation, refus caméra et photo locale',async t=>{

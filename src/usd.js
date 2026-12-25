@@ -3,6 +3,7 @@ import {AssetPath, Layer, ListOp, PrimSpec, PropertySpec} from '../node_modules/
 import {writeUSDC} from '../node_modules/usd-gltf/src/usd/usdc/writer.js';
 import {writeUSDZ} from '../node_modules/usd-gltf/src/usd/usdz.js';
 import {finishes, paletteFor, swatches} from './config.js';
+import {colorNames} from './language.js';
 
 const child=(parent,name,type='Xform')=>parent.addChild(new PrimSpec(name,'def',type));
 const over=(parent,name)=>parent.getChild(name)||parent.addChild(new PrimSpec(name,'over'));
@@ -25,7 +26,25 @@ function shader(parent,name,id) {
   attr(s,'info:id','token',id,true);
   return s;
 }
+// Only the names shown by Quick Look depend on language. Keep the underlying
+// part and hinge IDs stable for both exports.
+const english={
+  ...colorNames,Porte_gauche:'Left_door',Porte_droite:'Right_door',Trappe:'Hatch',
+  Panneaux:'Panels',Selle:'Seat',Chassis:'Frame',Interieur:'Interior',Languette:'Pull_tab',
+  Sangles_avant:'Front_straps',Sangle_cargo:'Cargo_strap',Couleur_du_plateau:'Tray_colour',
+  Couleur_du_plancher:'Floor_colour',Couleur_de_l_etagere:'Shelf_colour',Panier_et_poches:'Basket_and_pockets',
+  Logo_du_panier:'Basket_logo',Couleur_des_bagages:'Luggage_colour',Pare_brise:'Windscreen',
+  Plateau_superieur:'Upper_tray',Plancher:'Floor',Etagere:'Shelf',Contenu_du_coffre:'Storage_contents',
+  Accessoire:'Accessory',Poignee_passager:'Grab_handle',Porte_bagages:'Rear_rack',Supports_lateraux:'Side_racks',
+  Feux:'Lights',Marche:'On',Arret:'Off',Fume:'Smoked',Clair:'Clear',Sans:'Off',Avec:'On',
+  Sur_mesure:'Custom',Fermee:'Closed',Mi_ouverte:'Half_open',Ouverte:'Open',
+};
+const englishRoots=new WeakSet();
 function variant(root,set,name,selected) {
+  if(englishRoots.has(root)) {
+    set=english[set]||set;
+    name=english[name]||name.replace(/^Ouverte_a_(\d+)_pour_cent$/,'Open_$1_percent');
+  }
   if (!root.variantSets.has(set)) root.variantSets.set(set,new Map());
   const group=root.variantSets.get(set);
   if (!group.has(name)) group.set(name,new PrimSpec('', 'over'));
@@ -84,12 +103,28 @@ function writeMaterial(root, library, state, m, index) {
     attr(surface,'inputs:metallic','float',m.metal);
     return;
   }
-  attr(surface,'inputs:opacity','float',m.alpha);
-
-  if (m.image || m.surface) {
+  if(!m.coverage)attr(surface,'inputs:opacity','float',m.alpha);
+  if(m.coat) {
+    attr(surface,'inputs:clearcoat','float',m.coat);
+    attr(surface,'inputs:clearcoatRoughness','float',m.coatRough);
+  }
+  if (m.image || m.surface || m.normal) {
     const uv=shader(mat,'UV','UsdPrimvarReader_float2');
     attr(uv,'inputs:varname','string','st');
     attr(uv,'outputs:result','float2');
+  }
+  if(m.normal) {
+    const n=shader(mat,'Normal','UsdUVTexture');
+    attr(n,'inputs:file','asset',new AssetPath(m.normal));
+    attr(n,'inputs:sourceColorSpace','token','raw');
+    attr(n,'inputs:wrapS','token','repeat');attr(n,'inputs:wrapT','token','repeat');
+    attr(n,'inputs:scale','float4',[2,2,2,1]);
+    attr(n,'inputs:bias','float4',[-1,-1,-1,0]);
+    link(n,'inputs:st','float2',path+'/UV.outputs:result');
+    attr(n,'outputs:rgb','float3');
+    link(surface,'inputs:normal','normal3f',path+'/Normal.outputs:rgb');
+  }
+  if (m.image || m.surface) {
     const t=shader(mat,'Texture','UsdUVTexture');
     attr(t,'inputs:file','asset',new AssetPath(m.image || m.surface));
     attr(t,'inputs:sourceColorSpace','token',m.image?'sRGB':'raw');
@@ -99,8 +134,15 @@ function writeMaterial(root, library, state, m, index) {
       attr(t,'inputs:scale','float4',[...m.color,1]);
       attr(t,'outputs:rgb','float3');
       link(surface,'inputs:diffuseColor','color3f',path+'/Texture.outputs:rgb');
+      if(m.coverage){
+        attr(t,'outputs:a','float');
+        link(surface,'inputs:opacity','float',path+'/Texture.outputs:a');
+      }
     } else {
-      attr(t,'inputs:scale','float4',[1,m.rough,m.metal,1]);
+      // The supplied door mask runs from black to 139/255. Match the two
+      // endpoints of the varnish in the web material.
+      attr(t,'inputs:scale','float4',[1,.292,-.147,1]);
+      attr(t,'inputs:bias','float4',[0,.171,.21,0]);
       attr(t,'outputs:g','float'); attr(t,'outputs:b','float');
       link(surface,'inputs:roughness','float',path+'/Texture.outputs:g');
       link(surface,'inputs:metallic','float',path+'/Texture.outputs:b');
@@ -123,7 +165,8 @@ function writeMaterial(root, library, state, m, index) {
   for (const hex of colors) {
     const name=swatches[hex] || 'Sur_mesure';
     const selection=variant(root,setName,name,current===hex);
-    attr(selectedSurface(selection),'inputs:diffuseColor','color3f',rgb(hex,m.shade));
+    const shade=m.zone==='frame'?(hex==='ffffff'?.58:hex==='a8a8a8'?.81:1):m.shade;
+    attr(selectedSurface(selection),'inputs:diffuseColor','color3f',rgb(hex,shade));
   }
 }
 
@@ -148,10 +191,11 @@ function writeMesh(parent, data, i) {
   attr(mesh,'extent','float3[]',bounds);
 }
 
-export function buildUSDZ({state,pivots,materials,meshes,images}) {
+export function buildUSDZ({state,pivots,materials,meshes,images,locale='fr'}) {
   const layer=new Layer('LUV1.usdc');
   layer.metadata={defaultPrim:'LUV1', upAxis:'Y', metersPerUnit:1};
   const root=child(layer.root,'LUV1');
+  if(locale==='en')englishRoots.add(root);
   root.metadata.variants={};
   root.metadata.kind='component';
   const chassis=child(root,'Moto');

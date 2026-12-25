@@ -1,8 +1,10 @@
 import {Studio} from './studio.js';
 import {availableZones, defaults, decode, encode, labels, openingAngles, update, visibleOpening, zones, swatches} from './config.js';
-import {access, angles, dimensions, equipment, paintOptions, quickColors, specifications} from './panels.js';
+import {access, allLabel, angles, dimensions, equipment, paintOptions, quickColors, specifications} from './panels.js';
 import {guides, markJoints, preview} from './annotations.js';
 import {Space} from './space.js';
+import {chooseLanguage,hingeText,language,percent,t,term} from './language.js';
+import {localise,navigation,drawerTitle,graphicsError,expandButton,detailButton} from './interface.js';
 
 const $ = s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const {body}=document, drawer=$('#drawer'), content=$('#drawer-content'), choices=$('#choices');
@@ -25,14 +27,35 @@ function tooltip(text,x,y) {
   if (!text || innerWidth<625 || modal.open) { t.hidden=true;return; }
   t.hidden=false; t.textContent=text;
   t.style.left=Math.min(innerWidth-100,Math.max(100,x))+'px';
-  t.style.top=(y-16)+'px';
+  t.style.top=Math.max(42,y-16)+'px';
 }
+function tipFor(e) {
+  const b=e.target.closest('[data-tip]');
+  if (!b || b.matches('nav [aria-pressed=true]') || e.pointerType==='touch')return;
+  const rect=b.getBoundingClientRect();
+  tooltip(b.dataset.tip,rect.x+rect.width/2,rect.y+9);
+}
+document.addEventListener('pointerover',tipFor);
+document.addEventListener('focusin',e=>{if(e.target.matches(':focus-visible')) tipFor(e);});
+for(const name of ['pointerout','focusout'])document.addEventListener(name,e=>{
+  if(e.target.closest('[data-tip]'))tooltip(null);
+});
+content.addEventListener('scroll',()=>tooltip(null),{passive:true});
 function restoreFocus(el) {
   if (!el || el.isConnected) return;
+  if (el.matches('.toggle')) {
+    content.querySelector('.toggle[data-key="'+el.dataset.key+'"]')?.focus({preventScroll:true});
+    return;
+  }
+  if(el.matches('.swatch.more,.finish-title')){
+    $(el.matches('.more')?'.swatch.more':'.finish-title')?.focus({preventScroll:true});
+    return;
+  }
   for (const key of ['tone','range','act','joint','view','value']) {
     if (!(key in el.dataset)) continue;
     const attr=key==='value'?`[data-key="${el.dataset.key}"]`:'';
-    const target=$(`${key==='joint'?'.joint ':''}${attr}[data-${key}="${el.dataset[key]}"]:not([hidden])`);
+    const root=drawer.hidden?document:content;
+    const target=root.querySelector(`${key==='joint'?'.joint ':''}${attr}[data-${key}="${el.dataset[key]}"]:not([hidden])`);
     target?.focus({preventScroll:true});
     break;
   }
@@ -41,8 +64,10 @@ function drawChoices() {
   const active=document.activeElement;
   if (!availableZones(state).includes(zone)) zone=availableZones(state)[0];
   const screenTab=body.dataset.drawer==='gear'?'gear':tab;
-  for (const button of $$('nav button')) button.setAttribute('aria-pressed',screenTab===button.dataset.tab);
+  navigation(screenTab,studio?.photo);
   if (!drawer.hidden) return;
+  choices.classList.toggle('enter',choices.dataset.kind!==tab);
+  choices.dataset.kind=tab;
   choices.innerHTML=tab==='colors'?quickColors(state,zone):tab==='open'?access(state):studio?.photo ? space.poseControls() : angles(view);
   if (tab==='views' && studio?.config && !studio.photo && !studio.immersive) {
     for (const btn of $$('[data-view]')) preview(studio,btn.firstChild,btn.dataset.view);
@@ -54,17 +79,24 @@ function drawChoices() {
 function drawPanel(resetScroll=false) {
   const mode=body.dataset.drawer;
   if (!mode) return;
+  $('#drawer-title').textContent=drawerTitle(mode);
+  detailButton(mode==='palette' && !studio?.photo && !studio?.immersive,!!studio?.detailKey);
   const scroll=resetScroll?0:content.scrollTop;
   const active=document.activeElement;
-  if (mode==='gear' && !resetScroll) group=Number(content.querySelector('details[open]')?.dataset.group ?? group);
+  if (mode==='gear' && !resetScroll) group=Number(content.querySelector('details[open]')?.dataset.group ?? -1);
   if (mode==='gear') content.innerHTML=equipment(state,group);
   if (mode==='palette') content.innerHTML=paintOptions(state,zone);
-  if (mode==='specs') content.innerHTML=specifications(studio?.bounds);
+  if (mode==='specs') {
+    const expanded=resetScroll?null:$$('#drawer details').map(d=>d.open);
+    content.innerHTML=specifications(studio?.bounds);
+    if(expanded) $$('#drawer details').forEach((d,i)=>d.open=expanded[i]);
+  }
   content.scrollTop=scroll;
   restoreFocus(active);
 }
 function panel(mode) {
   if (mode===body.dataset.drawer) mode=null;
+  if(mode!=='palette' && studio?.detailKey)studio.inspect(null,state);
   tooltip(null);
   if (!mode) {
     drawer.hidden=true; delete body.dataset.drawer;
@@ -73,7 +105,6 @@ function panel(mode) {
     if (drawer.hidden) lastFocus=document.activeElement;
     body.dataset.drawer=mode;
     drawer.hidden=false;
-    $('#drawer-title').textContent=({gear:'Équipement',palette:'Couleurs',specs:'Fiche technique'})[mode];
     drawPanel(true);
     $('#drawer-title').focus({preventScroll:true});
     if (mode==='specs' && !studio?.photo) resetView();
@@ -89,6 +120,31 @@ function selectTab(name) {
   tab=name;
   if (!drawer.hidden) panel(null);
   else drawChoices();
+  studio?.request();
+}
+// After expanding an accordion the previous section collapses above it.
+// Bring the new heading and its first options into view, including on iOS.
+content.addEventListener('click',e=>{
+  const heading=e.target.closest('summary');
+  if(!heading)return;
+  requestAnimationFrame(()=>{
+    if(!heading.isConnected || !heading.parentElement.open)return;
+    const place=heading.getBoundingClientRect().top-content.getBoundingClientRect().top;
+    content.scrollTop+=place;
+  });
+});
+function setLanguage(next) {
+  if(language===next)return;
+  chooseLanguage(next);
+  $('#note').hidden=true; $('#a11y').textContent='';
+  space?.invalidate();
+  localise();
+  drawChoices(); drawPanel();
+  studio?.request();
+}
+function showcase() {
+  const expanded=body.classList.toggle('showcase');
+  expandButton(expanded);
   studio?.request();
 }
 
@@ -124,6 +180,7 @@ async function configure(changes, {quiet=false, fromLink=false}={}) {
   const stamp=++revision;
   state=update(state,changes);
   if (!availableZones(state).includes(zone)) zone=availableZones(state)[0];
+  if(studio.detailKey)studio.inspect(zone,state);
   space?.invalidate();
   if (!quiet) {
     drawChoices();
@@ -148,7 +205,7 @@ async function configure(changes, {quiet=false, fromLink=false}={}) {
       drawChoices();
     }
     if (tab==='views') drawChoices();
-    if ('panel' in changes) $('#a11y').textContent=state.panel===12?'Deux portes articulées':'Panneaux remplacés';
+    if ('panel' in changes) $('#a11y').textContent=state.panel===12?t('Deux portes articulées','Two hinged doors'):t('Panneaux remplacés','Panels replaced');
   } catch(e) {
     if (stamp!==revision) return;
     console.error('Chargement du modèle',e);
@@ -156,7 +213,7 @@ async function configure(changes, {quiet=false, fromLink=false}={}) {
     if (!studio.config) {
       body.dataset.error='true'; $('#problem').hidden=false;
     } else {
-      note('Cette pièce n’a pas pu être chargée. Réessayez.');
+      note(t('Cette pièce n’a pas pu être chargée. Réessayez.','This part could not be loaded. Please try again.'));
       drawPanel(); drawChoices();
     }
   } finally {
@@ -182,10 +239,11 @@ function toggle(key, automatic=false) {
   const next=state[key]===100?0:100;
   if (next && automatic) reveal(key);
   configure({[key]:next});
-  $('#a11y').textContent=labels[key]+(next?' ouverte':' fermée');
+  $('#a11y').textContent=term(labels[key])+(next?t(' ouverte',' open'):t(' fermée',' closed'));
 }
 function pickZone(key, expand=false) {
   if (availableZones(state).includes(key)) zone=key;
+  if(studio?.detailKey)studio.inspect(zone,state);
   tab='colors';
   if (expand && body.dataset.drawer!=='palette') panel('palette');
   else {drawChoices();drawPanel();}
@@ -198,8 +256,9 @@ function tap(key) {
   }
 }
 function hint(key,x,y) {
-  if (key in labels) tooltip((state[key]===100?'Fermer':'Ouvrir')+' la '+labels[key].toLowerCase(),x,y);
-  else if (key in zones && !studio.photo) tooltip('Couleur · '+zones[key],x,y);
+  if (body.classList.contains('showcase'))return;
+  if (key in labels) tooltip(hingeText(labels[key],state[key]!==100),x,y);
+  else if (key in zones && !studio.photo) tooltip(t('Couleur','Colour')+' · '+term(zones[key]),x,y);
   else tooltip(null);
 }
 for (const pin of pins) {
@@ -213,6 +272,11 @@ function action(name,el) {
       save(); space?.action(name,el);
       break;
     case 'palette': panel('palette');break;
+    case 'expand': showcase();break;
+    case 'inspect':
+      studio.inspect(studio.detailKey?null:zone,state);
+      detailButton(true,!!studio.detailKey);
+      break;
     case 'specs': panel('specs');break;
     case 'close':panel(null);break;
     case 'toggle-all': {
@@ -232,8 +296,10 @@ function action(name,el) {
 document.addEventListener('click', e=>{
   const button=e.target.closest('button');
   if (!button || button.disabled) return;
-  const {tab:t,act,joint,tone,key,value,view:angle}=button.dataset;
-  if (t) selectTab(t);
+  tooltip(null);
+  const {tab:section,act,joint,tone,key,value,view:angle,lang}=button.dataset;
+  if (lang) setLanguage(lang);
+  else if (section) selectTab(section);
   else if (joint) toggle(joint,!button.classList.contains('pin'));
   else if (act) action(act,button);
   else if (tone) configure({[zone]:tone});
@@ -271,11 +337,11 @@ document.addEventListener('input',e=>{
     if (body.dataset.busy==='true') configure({[key]:n},{quiet:true});
     else direct(key,n);
     el.style.setProperty('--value',n+'%');
-    el.setAttribute('aria-valuetext',n+' %');
-    el.parentElement.querySelector('.percent').textContent=n+' %';
+    el.setAttribute('aria-valuetext',percent(n));
+    el.parentElement.querySelector('.percent').textContent=percent(n);
     el.parentElement.querySelector('button').setAttribute('aria-pressed',n>0);
     const all=$('[data-act=toggle-all]');
-    if (all) all.textContent=state.left===100 && state.right===100 && state.lid===100?'Tout fermer':'Tout ouvrir';
+    if (all) all.innerHTML=allLabel(state);
   }
   if (el.id==='picker' || el.id==='hex') {
     const hex=el.value.trim().replace(/^#/,'').toLowerCase();
@@ -283,7 +349,8 @@ document.addEventListener('input',e=>{
     configure({[zone]:hex},{quiet:true});
     if (el.id==='picker') $('#hex').value='#'+hex;
     else $('#picker').value='#'+hex;
-    $('#shade').textContent=swatches[hex]||'#'+hex.toUpperCase();
+    $('#shade').textContent=term(swatches[hex])||'#'+hex.toUpperCase();
+    for (const group of $$('.options'))group.style.setProperty('--tone','#'+state.body);
     for (const b of $$('.palette.full button')) b.setAttribute('aria-pressed',b.dataset.tone===hex);
     content.querySelector('[data-key=zone][aria-pressed=true] i')?.style.setProperty('--tone','#'+hex);
   }
@@ -295,6 +362,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{
   if (e.key!=='Escape' || modal.open) return;
   if (!drawer.hidden) panel(null);
+  else if(body.classList.contains('showcase'))showcase();
   else if (studio?.photo) space.action('exit-space');
   else resetView();
 });
@@ -313,12 +381,13 @@ new ResizeObserver(()=>{
 }).observe($('#controls'));
 
 function start() {
+  localise();
   try {
     studio=new Studio($('#view'),$('#aperture'));
     space=new Space(studio,{state:()=>state, note, selectTab, panel, tap, overlay, modal});
   } catch(e) {
     console.error(e);
-    $('#problem p').textContent='La 3D nécessite WebGL 2. Ouvrez cette page dans Safari ou Chrome avec l’accélération graphique activée.';
+    $('#problem p').textContent=graphicsError();
     $('#problem').hidden=false; body.dataset.error='true'; $('#bottom').hidden=true;
     return;
   }
@@ -332,12 +401,13 @@ function start() {
     if ($('#measurements')) $('#measurements').innerHTML=dimensions(box);
   };
   studio.onframe=()=>{
+    body.classList.toggle('close-up',!studio.photo && (studio.current.zoom>1.125 || studio.current.detail>.16));
     if(studio.photo && tab==='views') space.syncPose();
-    markJoints(studio,pins,!!studio.config && !studio.pointer.size && !studio.photo && drawer.hidden && !modal.open);
+    markJoints(studio,pins,!!studio.config && !studio.pointer.size && !studio.photo && drawer.hidden && !modal.open && !body.classList.contains('showcase'));
     if (studio.measuring) $('#guides').innerHTML=guides(studio);
   };
   $('#view').addEventListener('webglcontextlost', e=>{
-    e.preventDefault(); note('La vue 3D est interrompue. Réouverture en cours…');
+    e.preventDefault(); note(t('La vue 3D est interrompue. Réouverture en cours…','3D view interrupted. Reopening…'));
   });
   $('#view').addEventListener('webglcontextrestored',()=>location.reload());
   configure({});

@@ -1,4 +1,4 @@
-// Verification of a default LUV1 export on macOS 15+ with the Apple SDK.
+// Verification of a default LUV1 export (French or English) on macOS 15+.
 // Run with swift tests/realitykit.swift /path/to/ANY-LUV1.usdz
 import Foundation
 import RealityKit
@@ -19,17 +19,25 @@ func checkDefaultFile(_ url: URL) async throws {
     }
     let catalog = try await Entity.ConfigurationCatalog(from: url)
     let sets = catalog.configurationSets
-    for name in ["Porte_gauche", "Porte_droite", "Trappe"] {
-        for pose in ["Fermee", "Mi_ouverte", "Ouverte"] {
+    let english = sets["Left_door"] != nil
+    let hinges = english ? ["Left_door", "Right_door", "Hatch"] : ["Porte_gauche", "Porte_droite", "Trappe"]
+    let poses = english ? ["Closed", "Half_open", "Open"] : ["Fermee", "Mi_ouverte", "Ouverte"]
+    for name in hinges {
+        for pose in poses {
             guard sets[name]?.configurations[pose] != nil else {
                 throw Failure.missingChoice(name + " / " + pose)
             }
         }
     }
-    let open = try await Entity(from: catalog, configurations: [
+    let open = try await Entity(from: catalog, configurations: english ? [
+        "Left_door": "Open", "Right_door": "Open", "Hatch": "Open", "Panels": "Steel"
+    ] : [
         "Porte_gauche": "Ouverte", "Porte_droite": "Ouverte", "Trappe": "Ouverte", "Panneaux": "Acier"
     ])
-    let midway = try await Entity(from: catalog, configurations: [
+    let midway = try await Entity(from: catalog, configurations: english ? [
+        "Left_door": "Half_open", "Right_door": "Half_open", "Hatch": "Half_open",
+        "Panels": "Carmine", "Windscreen": "Off", "Grab_handle": "Off", "Lights": "Off"
+    ] : [
         "Porte_gauche": "Mi_ouverte", "Porte_droite": "Mi_ouverte", "Trappe": "Mi_ouverte",
         "Panneaux": "Carmin", "Pare_brise": "Sans", "Poignee_passager": "Sans", "Feux": "Arret"
     ])

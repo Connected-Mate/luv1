@@ -1,21 +1,37 @@
 # ANY LUV1 en 3D
 
-[Ouvrir le studio](https://connected-mate.github.io/luv1/) · [Voir le coffre ouvert](https://connected-mate.github.io/luv1/#v1.u2s.v2s.w2s)
+[Français](https://connected-mate.github.io/luv1/?lang=fr) · [English](https://connected-mate.github.io/luv1/?lang=en) · [Coffre ouvert](https://connected-mate.github.io/luv1/?lang=fr#v1.u2s.v2s.w2s)
 
 Configurateur indépendant de la moto électrique à coffre central de 120 L. La page affiche directement la moto. On peut la faire pivoter, zoomer et toucher les pièces. Les deux portes standard et la trappe disposent chacune d’un curseur d’ouverture. La fiche technique recalcule l’encombrement de la maquette avec les accessoires montés.
+
+## Examiner une finition
+
+1. Touchez une pastille pour changer la couleur. La pastille multicolore ouvre le nuancier et la liste des pièces.
+2. Sélectionnez une pièce puis la loupe pour voir sa matière. Les portes ou la trappe s’ouvrent au besoin. Cette inspection temporaire préserve les réglages partagés et exportés.
+3. Le bouton aux quatre coins masque les commandes. Touchez-le à nouveau pour les retrouver. Au clavier, utilisez les flèches, les touches + et −, Début et Échap.
+
+**FR / EN** conserve la configuration et l’angle de vue. Le choix explicite de langue est mémorisé sur cet appareil. Un lien avec `?lang=fr` ou `?lang=en` a priorité. Les commandes de configuration du fichier Apple suivent la langue choisie lors de l’export.
 
 ## Essayer la moto chez soi
 
 - Sur iPhone et iPad compatibles, ouvrir **Voir chez moi** dans Safari puis **Placer à taille réelle**. Le fichier USDZ reprend la configuration à l’échelle de la maquette. Les versions compatibles de [Coup d’œil](https://developer.apple.com/videos/play/wwdc2024/10105/) proposent des variantes pour les ouvertures, les teintes, les feux et le retrait des accessoires montés. Les positions comprennent la fermeture, la mi-course, l’ouverture complète et la position choisie sur la page. Pour ajouter une pièce différente, revenir au studio puis relancer le placement.
 - Sur un appareil compatible avec WebXR, la détection du sol et la superposition des commandes, choisir **Placer au sol**. Orienter la caméra vers une zone dégagée puis toucher **Placer ici**. Les réglages du studio restent disponibles. La session nécessite HTTPS et l’autorisation du navigateur.
-- Depuis un ordinateur, scanner le code QR pour reprendre la configuration sur un téléphone, ou télécharger l’USDZ. **Essayer sur une photo** permet aussi de placer et de régler la moto à la main. Ce montage ne mesure pas la pièce.
+- Depuis un ordinateur, scanner le code QR pour reprendre la configuration sur un téléphone, ou télécharger l’USDZ. **Essayer sur une photo** permet aussi de placer et de régler la moto à la main. La luminosité, la teinte dominante et la direction de la lumière sont estimées localement. Ce montage ne mesure pas la pièce.
 - Les documents USDZ, images PNG et codes QR sont produits dans le navigateur. Les photos restent sur l’appareil. Le fragment du lien encode les couleurs, les pièces et les ouvertures. Les réglages effectués dans la visionneuse native d’Apple ne sont pas renvoyés au site.
+
+## English quick start
+
+Drag to rotate, pinch or scroll to zoom. Select the multicolour swatch, choose a part and tap the magnifier to inspect its finish. The temporary inspection pose does not alter the saved configuration. Use **Openings** to position each door and the hatch. The ruler shows the dimensions of your build.
+
+Choose **View in AR** on a compatible phone. In Safari, use **Place at full size** and the Quick Look configuration menu. On compatible WebXR devices, aim at the floor and choose **Place here**. You can also try a photo and adjust the scale manually. The photo stays on your device. The viewer is independent of ANY Mobility. Dimensions and finishes are indicative.
 
 ## Fidélité et sources
 
 [ANY Mobility](https://www.rideany.com/fr/join-community) présente le [LUV1 et ses options](https://www.rideany.com/fr/configurator). Les maillages, textures et marques restent hébergés par ANY. Le navigateur charge les ressources utiles depuis son CDN public, référencées dans [src/sources.js](src/sources.js). Leur disponibilité dépend du constructeur. Aucun modèle de moto n’est inclus dans le dépôt.
 
 Les géométries sont conservées en mètres avec les pivots et pistes de rotation fournis. Le mouvement de la trappe ajourée, sans piste propre, reprend la course de la trappe pleine sur son pivot. Les poches suivent l’angle de la porte. L’éclairage, les matériaux et les teintes libres sont des choix de visualisation. Les combinaisons proposées ne garantissent pas la disponibilité commerciale.
+
+Le studio combine la lumière de [Studio Small 09 de Sergej Majboroda](https://polyhaven.com/a/studio_small_09), diffusé par Poly Haven sous [CC0](https://polyhaven.com/license), et des sources simulées. Les ombres de proximité suivent les éléments mobiles. La selle, les tissus, la peinture et les pneus utilisent des microreliefs à l’échelle de la maquette. En WebXR, [l’estimation de la lumière ambiante](https://www.w3.org/TR/webxr-lighting-estimation-1/) est facultative. Le fichier USDZ emporte les textures de relief, les finitions et les variantes. Le système Apple applique son propre éclairage.
 
 La [fiche constructeur de décembre 2026](https://www.datocms-assets.com/196652/1796986174-any_luv1_specsheet_december_2026_v4-1_print.png) indique 220 × 72 × 127 cm. La maquette par défaut mesure environ 214 × 76 × 127 cm. Le studio conserve la géométrie publiée sans la déformer. Les mesures de la maquette et l’affichage en réalité augmentée sont indicatifs. Le modèle de série peut évoluer.
 
@@ -33,6 +49,13 @@ npm run serve
 
 Le serveur de développement écoute sur [127.0.0.1:8021](http://127.0.0.1:8021). Les tests navigateur lancent leur propre serveur éphémère. On peut aussi vérifier un déploiement avec `STUDIO_URL=https://connected-mate.github.io/luv1/ npm run test:browser`. Le scénario WebXR utilise un plan virtuel pour vérifier l’interface et la conservation des réglages. La précision du suivi physique nécessite un appareil réel.
 
-Sur macOS 15 ou ultérieur avec le SDK Apple, télécharger l’USDZ de la version standard fermée et lancer `swift tests/realitykit.swift /chemin/vers/ANY-LUV1.usdz`. Ce test charge le catalogue natif de RealityKit et vérifie l’échelle de départ, les ouvertures et le retrait du pare-brise.
+Sur macOS 15 ou ultérieur avec le SDK Apple, télécharger l’USDZ de la version standard fermée en français ou en anglais et lancer `swift tests/realitykit.swift /chemin/vers/ANY-LUV1.usdz`. Ce test charge le catalogue natif de RealityKit et vérifie l’échelle de départ, les ouvertures et le retrait du pare-brise.
 
 Le site statique est compilé depuis `src/` dans `docs/`. GitHub Pages publie ce dossier sur la branche `main`. Le rendu WebGL s’arrête au repos. La création USDZ utilise un worker chargé à la demande. Les [licences des bibliothèques et de la police](docs/licenses.txt) sont livrées avec le site.
+
+### Recalcul facultatif de l’éclairage
+
+La compilation ordinaire utilise les données déjà disponibles dans `src/`.
+
+- `node tools/light.mjs /chemin/vers/studio_small_09_1k.hdr` transforme le panorama 1K de Poly Haven en sonde de lumière. Le fichier source mesure 1024 × 512 pixels.
+- `node tools/cavity.mjs` recalcule les coefficients de visibilité à partir de 512 rayons par sommet. Cette commande nécessite Chrome, un compilateur C++17 et un accès au CDN. Les maillages temporaires sont supprimés à la fin du calcul. Les fichiers `src/light/*.bin` contiennent uniquement des intensités compressées, chargées avec les pièces choisies.

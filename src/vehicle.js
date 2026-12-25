@@ -1,15 +1,43 @@
 import {
-  Box3, DoubleSide, Group, MeshStandardMaterial, Quaternion, TextureLoader, Vector3,
+  Box3, CanvasTexture, DoubleSide, Group, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion,
+  SRGBColorSpace, TextureLoader, Vector3,
+  Uint8BufferAttribute,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { assetURL } from './sources.js';
 import { parts } from './config.js';
+import {prepareSurface} from './surface.js';
 
 const draco = new DRACOLoader().setDecoderPath('./draco/').setWorkerLimit(3);
 const loader = new GLTFLoader().setDRACOLoader(draco);
 const textureLoader = new TextureLoader();
 const cache = new Map();
+const baked=new Set([5,6,7,10,11,12,21,22,23,26,27,28,29,30,31,32,33,34,35,36,38,39,40,41,42,43,44]);
+
+async function cavity(id) {
+  if (!baked.has(id) || !('DecompressionStream' in globalThis)) return null;
+  const file=await fetch(new URL('./light/'+id+'.bin?v='+__LIGHT_VERSION__,import.meta.url));
+  if (!file.ok) return null;
+  return new Uint8Array(await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+
+function illuminate(group,data) {
+  if (!data) return;
+  const meshes=[];
+  group.traverse(o=>{ if (o.isMesh && !o.material.transparent) meshes.push(o); });
+  if (meshes.reduce((sum,m)=>sum+m.geometry.attributes.position.count,0)!==data.length) return;
+  let start=0;
+  for (const {geometry:geo,material} of meshes) {
+    const end=start+geo.attributes.position.count;
+    // Broad panels have sparse vertices. Keep the seams, but avoid spreading
+    // the logo's small shadow over a large triangle of paint.
+    const weight=material.name.endsWith('_pattern')?.055:material.name==='Seat_v_1'?.52:1;
+    const samples=data.subarray(start,end);
+    geo.setAttribute('cavity',new Uint8BufferAttribute(weight===1?samples:samples.map(n=>Math.round(n*weight)),1));
+    start=end;
+  }
+}
 
 // Keep downloads shared while the viewer is open. An intermittent failure can be retried.
 function resource(id, fn) {
@@ -30,7 +58,7 @@ function pattern(id) {
 }
 function loadPart(id) {
   return resource(id, async url => {
-    const gltf = await loader.loadAsync(url);
+    const [gltf,light] = await Promise.all([loader.loadAsync(url),cavity(id).catch(()=>null)]);
     const group = gltf.scene;
     group.userData.part = id;
     const materials = new Map();
@@ -50,6 +78,7 @@ function loadPart(id) {
       for (let i=0;i<pos.count;i+=stride) sample.push(new Vector3().fromBufferAttribute(pos,i));
       mesh.userData.sample=sample;
     });
+    illuminate(group,light);
     // The exported hinges use different local axes and durations.
     const joints = [];
     for (const track of gltf.animations[0]?.tracks || []) {
@@ -76,8 +105,31 @@ function loadPart(id) {
   });
 }
 
+// The pet grille is modelled with a transmission mask. Turn transmission
+// into coverage to preserve the openings over the camera feed and in USDZ.
+function meshCoverage(mask) {
+  const canvas=document.createElement('canvas'),source=mask.image;
+  const w=canvas.width=source.width,h=canvas.height=source.height;
+  const g=canvas.getContext('2d');
+  g.drawImage(source,0,0);
+  const pixels=g.getImageData(0,0,w,h),data=pixels.data;
+  for(let i=0;i<data.length;i+=4) {
+    data[i+3]=255-data[i];
+    data[i]=data[i+1]=data[i+2]=255;
+  }
+  g.putImageData(pixels,0,0);
+  const texture=new CanvasTexture(canvas);
+  texture.flipY=mask.flipY;texture.colorSpace=SRGBColorSpace;
+  texture.wrapS=mask.wrapS;texture.wrapT=mask.wrapT;
+  texture.anisotropy=8;
+  return texture;
+}
+
 function studioMaterial(m) {
-  const mat = new MeshStandardMaterial({
+  const isPaint=m.name.startsWith('door_') || m.name==='Throw_In_Panels_v_1';
+  const upholstery=/^Seat_v_1|seatInsert|Ribbons|Fabric|Bag|pouches/i.test(m.name);
+  const Material=isPaint||upholstery||m.name==='Frame_Steel_Light'?MeshPhysicalMaterial:MeshStandardMaterial;
+  const mat = new Material({
     name: m.name, side: m.side, map: m.map, color: m.color, emissive: m.emissive,
     metalness: m.metalness, roughness: m.roughness, normalMap: m.normalMap,
     roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap,
@@ -85,10 +137,22 @@ function studioMaterial(m) {
   });
   const n = m.name;
   if (mat.map) mat.map.anisotropy = 4;
+  if(mat.normalMap && m.normalScale)mat.normalScale.copy(m.normalScale).clampScalar(-2,2);
+  if (upholstery) {
+    mat.sheen=n==='Seat_v_1'?.26:.48;
+    mat.sheenRoughness=.72;
+    mat.sheenColor.set('#a9a197');
+  }
+  if (isPaint || n==='Frame_Steel_Light') {
+    mat.clearcoat=isPaint?.38:.22;
+    mat.clearcoatRoughness=isPaint?.19:.25;
+  }
   if (n === 'Metal_Black') {
-    mat.color.set('#303132'); mat.metalness = .59; mat.roughness = .36;
+    mat.color.set('#393939'); mat.metalness = .69; mat.roughness = .29;
+  } else if (n==='Chrome') {
+    mat.color.set('#c7c7c6'); mat.roughness=.155;
   } else if (n === 'FrontWheelCover') {
-    mat.color.set('#383839'); mat.metalness = .42; mat.roughness = .48;
+    mat.color.set('#383839'); mat.metalness = .53; mat.roughness = .415;
   } else if (n === 'Brake discs') {
     mat.color.set('#bab8b5'); mat.metalness = .94; mat.roughness = .36;
     // The two rotors share a mesh. Their brushing follows each axle in local space.
@@ -109,27 +173,35 @@ function studioMaterial(m) {
         `);
     };
   } else if (n === 'Tire' || n === 'RS_TireDirty') {
-    mat.color.set('#2a2a2a'); mat.roughness = .67; mat.metalness = .03;
+    mat.color.set('#343433'); mat.roughness = .69; mat.metalness = 0;
+  } else if (n==='Plastic_MATTE_Black_RAL_9005') {
+    mat.color.set('#29292a'); mat.roughness=.39; mat.metalness=.13;
   } else if (n === 'Plastic_Matte_Black') {
-    mat.color.set('#2c2d2e'); mat.roughness = .47; mat.metalness = .1;
+    mat.color.set('#2e2f30'); mat.roughness = .385; mat.metalness = .08;
   } else if (n === 'PLEXI_TRANSPARENT' || n === 'Lens') {
     mat.transparent = true; mat.depthWrite = false; mat.side = DoubleSide;
-    mat.roughness = .095; mat.metalness = .2; mat.opacity = .18; mat.color.set('#a6b0bd');
+    mat.roughness = .095; mat.metalness = .2; mat.opacity = .125; mat.color.set('#5b6b7b');
     mat.forceSinglePass = true;
     // A grazing-angle highlight keeps the edges visible over transparent AR backgrounds.
     mat.onBeforeCompile = shader => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
         float incidence = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 3.0);
-        diffuseColor.a = mix(diffuseColor.a, .9, incidence);
-        outgoingLight += vec3(.24, .26, .28) * incidence;
+        diffuseColor.a = mix(diffuseColor.a, .84, incidence);
+        outgoingLight += vec3(.19, .21, .24) * incidence;
         #include <opaque_fragment>
       `);
     };
   } else if (n === 'MESH PAINTED METAL - hex') {
-    mat.transparent = true; mat.opacity = .56; mat.depthWrite = false;
+    mat.transparent=true; mat.depthWrite=false;
+    if(m.transmissionMap) {
+      mat.map=meshCoverage(m.transmissionMap);
+      mat.userData.coverage=true;
+      mat.opacity=1;mat.alphaTest=.012;mat.color.set('#817d78');mat.roughness=.45;
+    } else mat.opacity=.48;
   } else if (n === 'License plate') {
     mat.metalness = 0;
   }
+  prepareSurface(mat);
   return mat;
 }
 
@@ -141,7 +213,12 @@ function finish(mat, id, state, maps) {
     mat.roughness = roughness;
     mat.metalness = metalness;
   };
-  if (n === 'Frame_Steel_Light') set('frame', .36, .76);
+  if (n === 'Frame_Steel_Light') {
+    set('frame',.285,.74);
+    // Bare aluminium and titanium have lower reflectance than white paint.
+    const reflectance=state.frame==='ffffff'?.58:state.frame==='a8a8a8'?.81:1;
+    mat.color.multiplyScalar(reflectance);
+  }
   if (n === 'InnerFrame_v_1') set('inner', .55, .1);
   if (n === 'Ribbons') set(id === 7 ? 'bands' : 'ribbon', .74);
   if (n === 'PLEXI_TRANSPARENT') {
@@ -150,7 +227,7 @@ function finish(mat, id, state, maps) {
   }
   if (n === 'Fabric_v_1') set('loop', .75);
   if (n === 'Seat_v_1' || n === 'seatInsert - Base') {
-    set('seat', .78);
+    set('seat', n.includes('Insert')?.79:.54);
     if (n.includes('Insert')) { mat.color.multiplyScalar(.63); mat.userData.shade = .63; }
   }
   if (n === 'Logo') set('logo', .39, .15);
@@ -160,8 +237,11 @@ function finish(mat, id, state, maps) {
     const mapped = n.endsWith('pattern') && maps.length > 0;
     const map = mapped ? maps[n.includes('left') ? 0 : 1] : null;
     if (Boolean(mat.roughnessMap) !== Boolean(map) || mat.transparent !== glass) mat.needsUpdate = true;
-    set('body', state.pattern === 3 ? .28 : state.pattern === 4 ? .8 : mapped ? .8 : .51, mapped ? .56 : .14);
-    mat.metalnessMap = mat.roughnessMap = map;
+    set('body', state.pattern === 3 ? .235 : state.pattern === 4 ? .76 : mapped ? .64 : .375, mapped ? .28 : .13);
+    mat.roughnessMap = map;
+    mat.metalnessMap = null;
+    mat.clearcoat = state.pattern===4 ? .06 : state.pattern===3 ? .65 : .285;
+    mat.clearcoatRoughness = state.pattern===4 ? .58 : state.pattern===3 ? .155 : .235;
     mat.transparent = glass;
     mat.opacity = glass ? .22 : 1;
     mat.depthWrite = !glass;
@@ -178,8 +258,8 @@ function finish(mat, id, state, maps) {
   if (id === 36 && n === 'Basket') mat.roughness = .62;
   if (n === 'Bag') set('luggage', .8);
   if (n === 'Emissive') {
-    mat.color.set('#cbd4df');
-    mat.metalness = .55; mat.roughness = .26;
+    mat.color.set('#77818c');
+    mat.metalness = .46; mat.roughness = .28;
     mat.emissive.set('#e5f7ff'); mat.emissiveIntensity = state.light ? 3.8 : 0;
   }
   if (n.includes('rear drl') || n === 'Orangelight') {
@@ -190,6 +270,7 @@ function finish(mat, id, state, maps) {
 
 export class Vehicle {
   constructor() {
+    draco.preload();
     this.root = new Group();
     this.root.name = 'LUV1';
     this.root.position.x = .3505;

@@ -1,10 +1,14 @@
 import {DoubleSide, Matrix4, Mesh, MeshBasicMaterial, RingGeometry, Vector3} from 'three';
+import {t} from './language.js';
+import {icon} from './icons.js';
+import {trackRoomLight} from './xr-light.js';
 
 export async function startPlacement(studio,ui) {
   const {overlay,modal}=ui, {renderer,anchor,scene}=studio;
   const session=await navigator.xr.requestSession('immersive-ar',{
-    requiredFeatures:['local','hit-test','dom-overlay'], domOverlay:{root:overlay},
+    requiredFeatures:['local','hit-test','dom-overlay'],optionalFeatures:['light-estimation'],domOverlay:{root:overlay},
   });
+  const lighting=trackRoomLight(session,studio);
   const tools=overlay.querySelector('#space-tools');
   const marker=new Mesh(new RingGeometry(.108,.118,64),new MeshBasicMaterial({
     color:0xffffff,side:DoubleSide,transparent:true,opacity:.93,toneMapped:false,
@@ -22,6 +26,7 @@ export async function startPlacement(studio,ui) {
     if (finished) return;
     finished=true;
     controller.abort();
+    lighting.dispose();
     source?.cancel();
     renderer.setAnimationLoop(null);
     renderer.xr.enabled=false;
@@ -30,7 +35,7 @@ export async function startPlacement(studio,ui) {
     renderer.shadowMap.needsUpdate=true;
     tools.hidden=true;tools.replaceChildren();
     document.body.classList.remove('immersive','scanning','clean');
-    overlay.querySelector('#xr-quiet').textContent='Masquer';
+    overlay.querySelector('#xr-quiet').textContent=t('Masquer','Hide');
     studio.immersive=false;studio.w=null;
     if (!document.getElementById('drawer').hidden) ui.panel(null);
     ui.selectTab('colors');
@@ -41,11 +46,15 @@ export async function startPlacement(studio,ui) {
     modal.close();
     if (studio.frame) cancelAnimationFrame(studio.frame);
     studio.frame=0; studio.immersive=true;
+    studio.ground.reflect(renderer,scene,studio.camera,false);
     document.body.classList.add('immersive','scanning');
     anchor.visible=false;
     overlay.addEventListener('beforexrselect',intercept,listener);
     tools.hidden=false;
-    tools.innerHTML='<button class="small-action" id="place-now" disabled>Visez une zone libre au sol</button><button class="small-action" id="move" hidden>Déplacer</button><label id="turn" hidden>Rotation<input type="range" min="-180" max="180" value="0" style="--value:50%"></label>';
+    const scan=t('Visez une zone libre au sol','Aim at a clear floor area');
+    tools.innerHTML=`<button class="small-action" id="place-now" disabled>${scan}</button>
+      <button class="small-action" id="move" hidden>${icon('move')}${t('Déplacer','Move')}</button>
+      <label id="turn" hidden>${icon('rotate')}<input type="range" aria-label="Rotation" min="-180" max="180" value="0" style="--value:50%"></label>`;
     const button=tools.querySelector('#place-now'), move=tools.querySelector('#move');
     const turn=tools.querySelector('#turn'), angle=turn.querySelector('input');
     const place=()=>{
@@ -66,6 +75,7 @@ export async function startPlacement(studio,ui) {
     move.addEventListener('click',()=>{
       placed=false;anchor.visible=false;
       turn.hidden=true;move.hidden=true;button.hidden=false;button.disabled=true;
+      button.textContent=scan;
       document.body.classList.add('scanning');
     },listener);
     angle.addEventListener('input',()=>{
@@ -102,9 +112,10 @@ export async function startPlacement(studio,ui) {
         }
         if (button.disabled===marker.visible) {
           button.disabled=!marker.visible;
-          button.textContent=marker.visible?'Placer ici':'Visez une zone libre au sol';
+          button.textContent=marker.visible?t('Placer ici','Place here'):scan;
         }
       }
+      if(placed)lighting.update(frame,time);
       studio.tick(time);
       renderer.render(scene,camera);
     });

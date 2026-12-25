@@ -419,3 +419,16 @@ ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 
 For more information, please refer to <http://unlicense.org>
+
+
+Studio lighting
+Studio Small 09
+Sergej Majboroda, Poly Haven
+https://polyhaven.com/a/studio_small_09
+CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The studio viewer uses a resampled, compressed lighting probe derived from
+the 1k HDR panorama. The original lighting measurements can be processed
+locally with tools/light.mjs. The LUV1 models and trademarks are separate
+from this lighting asset and remain the property of their respective owners.

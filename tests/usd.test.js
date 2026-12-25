@@ -5,7 +5,7 @@ import {readZip} from '../node_modules/usd-gltf/src/usd/usdz.js';
 import {defaults} from '../src/config.js';
 import {buildUSDZ} from '../src/usd.js';
 
-function sample() {
+function sample(locale='fr') {
   const mesh={
     p:new Float32Array([0,0,0, 1,0,0, 0,1,0]),
     n:new Float32Array([0,0,1, 0,0,1, 0,0,1]),index:new Int32Array([0,1,2]),pivot:0,material:0,
@@ -15,7 +15,7 @@ function sample() {
     percent,transform:[1,0,0,0, 0,1,0,0, 0,0,1,0, percent/100,0,0,1],
   }));
   const bytes=buildUSDZ({
-    state:{...defaults,body:'1234fe',left:42,light:0},
+    locale,state:{...defaults,body:'1234fe',left:42,light:0},
     materials:[{...neutral,zone:'body'},{...neutral,lamp:[2,2,2]},{...neutral,windshield:true}],
     meshes:[mesh,{...mesh,pivot:-1,material:1},{...mesh,pivot:-1,material:2,part:8}],
     pivots:[{name:'Pivot_0',key:'left',poses}],images:[],
@@ -53,4 +53,18 @@ test('Les variantes pilotent les matériaux et les accessoires sans écraser les
   const lamp=layer.getPrimAtPath('/LUV1{Feux=Marche}Matieres/M1/Surface');
   assert.deepEqual([...lamp.properties.get('inputs:emissiveColor').default],[2,2,2]);
   assert.equal(layer.getPrimAtPath('/LUV1{Pare_brise=Sans}Moto/Piece_2').metadata.active,false);
+});
+
+test('La langue reste propre à chaque fichier Apple, y compris les poses intermédiaires',()=>{
+  const layer=sample('en');
+  const root=layer.getPrimAtPath('/LUV1');
+  assert.equal(root.metadata.variants.Left_door,'Open_42_percent');
+  assert.equal(root.metadata.variants.Panels,'Custom');
+  assert.equal(root.metadata.variants.Lights,'Off');
+  assert.equal(root.metadata.variants.Windscreen,'Smoked');
+  assert.ok(root.variantSets.get('Panels').has('Coral'));
+  assert.equal(root.variantSets.get('Left_door').size,4);
+  assert.equal(layer.getPrimAtPath('/LUV1{Left_door=Open_42_percent}Pivot_0').properties.get('xformOp:transform').default[12],.42);
+  assert.equal(layer.getPrimAtPath('/LUV1{Windscreen=Off}Moto/Piece_2').metadata.active,false);
+  assert.equal(sample().getPrimAtPath('/LUV1').metadata.variants.Panneaux,'Sur_mesure');
 });

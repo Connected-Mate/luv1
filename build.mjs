@@ -1,6 +1,7 @@
 import {build} from 'esbuild';
-import {mkdir, copyFile, readFile, writeFile} from 'node:fs/promises';
+import {mkdir, copyFile, readFile, readdir, writeFile, cp} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
+import {assetURL} from './src/sources.js';
 
 await mkdir('docs/draco', {recursive:true});
 const hash = data => createHash('sha256').update(data).digest('hex').slice(0,12);
@@ -12,9 +13,17 @@ const bundle = async (input, output, options={}) => {
   return hash(data);
 };
 const worker = await bundle('src/usd-worker.js', 'docs/usd.js');
-const main = await bundle('src/main.js', 'docs/app.js', {define:{__USD_VERSION__:JSON.stringify(worker)}});
+const probe=await readFile('src/studio.bin');
+const files=(await readdir('src/light')).filter(name=>name.endsWith('.bin')).sort();
+const lightVersion=hash(Buffer.concat([probe,...await Promise.all(files.map(name=>readFile('src/light/'+name)))]));
+await writeFile('docs/studio.bin',probe);
+await cp('src/light','docs/light',{recursive:true});
+const main = await bundle('src/main.js', 'docs/app.js', {define:{
+  __USD_VERSION__:JSON.stringify(worker),__LIGHT_VERSION__:JSON.stringify(lightVersion),
+}});
 const css = await bundle('src/style.css', 'docs/style.css', {external:['*.woff2']});
 const page = (await readFile('src/index.html','utf8')).replace('app.js?v=build','app.js?v='+main)
+  .replace('base-frame.glb',assetURL(5))
   .replace('style.css?v=build','style.css?v='+css);
 await writeFile('docs/index.html', page);
 await writeFile('docs/.nojekyll', '');
@@ -26,6 +35,7 @@ const notices = [];
 for (const [component,path] of Object.entries({
   'Three.js':'node_modules/three/LICENSE','usd-gltf':'node_modules/usd-gltf/LICENSE',
   'Geist':'node_modules/@fontsource-variable/geist/LICENSE','qrcode-generator':'licenses/QR.txt',
-  'Draco — Copyright Google LLC':'licenses/Draco.txt'
+  'Draco — Copyright Google LLC':'licenses/Draco.txt',
+  'Studio lighting':'licenses/Studio.txt'
 })) notices.push(component + '\n' + await readFile(path,'utf8'));
 await writeFile('docs/licenses.txt',notices.join('\n\n'));

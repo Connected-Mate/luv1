@@ -24,6 +24,27 @@ export const views = {
   main: ['Trois quarts', -29, 10], left: ['Gauche', 0, 5], front: ['Avant', -90, 7],
   right: ['Droite', -180, 5], rear: ['Arrière', 90, 7], top: ['Dessus', 0, 89.9],
 };
+// Inspection cameras in metres, relative to the floor. The last two flags
+// open a door or the hatch only while inspecting a concealed finish.
+export function detailView(zone,c) {
+  const [x,y,z,span,az,el,door,hatch]={
+    body:[-.07,.60,.18,1.08,-31,17],
+    seat:[.38,.81,.03,1.08,32,28],
+    frame:[.26,.45,.10,.9,26,17],
+    inner:[-.095,.59,0,1.02,14,18,1],
+    logo:c.panel===21?[-.19,.58,.27,.54,-12,9]:[-.235,.40,.209,.49,-18,12],
+    loop:[.12,.92,.01,.34,31,34],
+    bands:[-.67,.82,0,.68,-70,15],
+    ribbon:[-.23,.82,.22,.52,-21,32],
+    tray:[-.12,.92,0,.63,38,53,0,1],
+    base:[-.11,.33,0,.84,13,28,1],
+    mid:[-.11,.57,0,.84,10,23,1],
+    bag:c.cargo===31?[-.46,.60,.38,.77,62,20,1]:[-.11,.48,0,1.02,12,22,1],
+    basketLogo:[-.27,.38,.19,.35,-17,9],
+    luggage:c.extra===39?[.77,.67,.22,.92,37,18]:[1.01,1,0,.86,44,21],
+  }[zone];
+  return {fx:x,fy:y,fz:z,span,az,el,left:door && c.panel===12?100:0,lid:hatch?100:0,right:0};
+}
 export const settings = {
   panel: ['Panneaux', [[12, 'Standard'], [21, 'Cargo'], [22, 'Animaux'], [0, 'Cadre ouvert']]],
   pattern: ['Motif', [[0, 'Expressif'], [1, 'Équilibré'], [2, 'Subtil'], [3, 'Uni'], [4, 'Mat'], [5, 'Transparent']]],

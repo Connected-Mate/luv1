@@ -1,32 +1,42 @@
 import {Matrix4, Vector3, Matrix3} from 'three';
+import {language} from './language.js';
+import {microNormal} from './grain.js';
 
 function serializeTexture(texture, kind) {
-  const img = texture.image;
+  const generated=typeof texture==='string',png=kind.endsWith('.png');
+  const img=generated?microNormal(texture):texture.image;
   const canvas = document.createElement('canvas');
   canvas.width = img.naturalWidth || img.width;
   canvas.height = img.naturalHeight || img.height;
-  const g = canvas.getContext('2d',{alpha:false});
-  g.drawImage(img,0,0);
+  const g=canvas.getContext('2d',{alpha:png});
+  if(generated)g.putImageData(img,0,0);
+  else g.drawImage(img,0,0);
   return new Promise((resolve,reject) => {
     canvas.toBlob(async blob => {
       if (!blob) { reject(new Error('Texture indisponible')); return; }
       try {
         const bytes = new Uint8Array(await blob.arrayBuffer());
-        resolve({name:kind + '.jpg',data:bytes});
+        resolve({name:kind,data:bytes});
       } catch(e) { reject(e); }
-    },'image/jpeg',.965);
+    },png?'image/png':'image/jpeg',.965);
   }).finally(()=>{canvas.width=canvas.height=1;});
 }
 
-function meshData(mesh, matrix, textured) {
+function meshData(mesh, matrix, textured, period) {
   const geo=mesh.geometry, pos=geo.attributes.position, nor=geo.attributes.normal;
   const p=new Float32Array(pos.count*3), n=new Float32Array(pos.count*3);
-  const st=textured && geo.attributes.uv ? new Float32Array(pos.count*2) : null;
+  const st=period || (textured && geo.attributes.uv) ? new Float32Array(pos.count*2) : null;
   const v=new Vector3(), normalMatrix=new Matrix3().getNormalMatrix(matrix);
   for (let i=0;i<pos.count;i++) {
     v.fromBufferAttribute(pos,i).applyMatrix4(matrix).toArray(p,i*3);
     v.fromBufferAttribute(nor,i).applyNormalMatrix(normalMatrix).toArray(n,i*3);
-    if (st) {
+    if(period) {
+      // Oblique projection avoids degenerate UVs on axis-aligned mouldings.
+      // The period is in hinge-local metres, so the grain follows the part.
+      const x=p[3*i],y=p[3*i+1],z=p[3*i+2];
+      st[2*i]=(x-z)*Math.SQRT1_2/period;
+      st[2*i+1]=(2*y-x-z)/(Math.sqrt(6)*period);
+    } else if (st) {
       st[2*i]=geo.attributes.uv.getX(i);
       st[2*i+1]=1-geo.attributes.uv.getY(i);
     }
@@ -56,11 +66,11 @@ export async function snapshot(vehicle, state) {
     return {name:'Pivot_'+i, key, poses};
   });
   const meshes=[], materials=[], ids=new Map(), images=new Map();
-  const image = t => {
+  const image = (t,preserveAlpha=false) => {
     if (!t) return null;
     if (!images.has(t)) {
-      const name='tex_'+images.size;
-      images.set(t,{name:name+'.jpg',request:serializeTexture(t,name)});
+      const name='tex_'+images.size+(typeof t==='string'||preserveAlpha?'.png':'.jpg');
+      images.set(t,{name,request:serializeTexture(t,name)});
     }
     return images.get(t).name;
   };
@@ -78,6 +88,9 @@ export async function snapshot(vehicle, state) {
     const mat=mesh.material;
     if (!ids.has(mat)) {
       ids.set(mat,materials.length);
+      const kind=mat.userData.finishType;
+      const micro=!mat.map && !mat.normalMap && !mat.roughnessMap &&
+        ({rubber:'rubber',cloth:'cloth',powder:'satin',hub:'satin',plastic:'satin'})[kind];
       const lamp = mat.name==='Emissive' ? 3.8 :
         mat.name.includes('rear drl') || mat.name==='Orangelight' ? 1.6 : 0;
       materials.push({
@@ -85,12 +98,17 @@ export async function snapshot(vehicle, state) {
         windshield:mat.name==='PLEXI_TRANSPARENT',
         color:mat.color.toArray(), emission:mat.emissive.clone().multiplyScalar(mat.emissiveIntensity).toArray(),
         rough:mat.roughness, metal:mat.metalness, alpha:mat.opacity, zone:mat.userData.zone,
-        shade:mat.userData.shade ?? 1, image:image(mat.map), surface:image(mat.roughnessMap),
+        shade:mat.userData.shade ?? 1, image:image(mat.map,mat.userData.coverage),surface:image(mat.roughnessMap),
+        coverage:mat.userData.coverage,
+        normal:image(mat.normalMap || micro),period:micro && (micro==='cloth'?.083:micro==='rubber'?.204:.148),
+        coat:mat.clearcoat,coatRough:mat.clearcoatRoughness,
       });
     }
-    meshes.push({...meshData(mesh,matrix,mat.map || mat.roughnessMap), material:ids.get(mat), pivot, part:mesh.userData.source});
+    const material=ids.get(mat);
+    const geometry=meshData(mesh,matrix,mat.map || mat.roughnessMap || mat.normalMap,materials[material].period);
+    meshes.push({...geometry,material,pivot,part:mesh.userData.source});
   });
-  return {state, pivots, meshes, materials, images:await Promise.all([...images.values()].map(v=>v.request))};
+  return {locale:language, state, pivots, meshes, materials, images:await Promise.all([...images.values()].map(v=>v.request))};
 }
 
 export async function exportUSDZ(vehicle, state, signal) {

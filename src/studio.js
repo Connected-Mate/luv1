@@ -4,27 +4,34 @@ import {
   Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer, NeutralToneMapping,
 } from 'three';
 import { Vehicle } from './vehicle.js';
-import { views } from './config.js';
+import { detailView,views } from './config.js';
 import { guideSegments } from './annotations.js';
 import { Ground } from './ground.js';
 import { Occlusion } from './occlusion.js';
+import { lightProbe } from './radiance.js';
+import { sampleRoom } from './room.js';
 
 const {clamp, degToRad: radians} = MathUtils;
 const diff = (from, to) => Math.atan2(Math.sin(to-from), Math.cos(to-from));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const up=new Vector3(0,1,0);
 
 // A small HDR studio, integrated once at startup. Light banks are evaluated at
 // infinite distance so the reflections follow the rider, including in AR.
-function environment(renderer) {
+function environment(renderer,probe,room=false) {
   const studio = new Scene();
   const rig = new Mesh(new BoxGeometry(10,10,10), new ShaderMaterial({
     side: BackSide, depthTest: false, depthWrite: false,
+    uniforms: { panorama:{value:probe}, captured:{value:!!probe},room:{value:room} },
     vertexShader: `varying vec3 v;
     void main() {
       v = position;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
     }`,
     fragmentShader: `varying vec3 v;
+    uniform sampler2D panorama;
+    uniform bool captured;
+    uniform bool room;
     float box(vec2 uv, vec2 extent, float edge) {
       vec2 d = abs(uv) - extent;
       return 1. - smoothstep(-edge, edge, max(d.x,d.y));
@@ -51,14 +58,21 @@ function environment(renderer) {
       vec2 uv = p.zy / max(.001,abs(p.x));
       light += vec3(3.5,3.46,3.42) * box(uv-vec2(.08,.37),vec2(.11,.77),.08);
       light += vec3(.9) * box(uv-vec2(-.43,.04),vec2(.2,.38),.09);
+      if (captured) {
+        vec2 st=vec2(atan(p.z,p.x)*.15915494+.33333, asin(clamp(p.y,-1.,1.))*.31830989+.5);
+        if(room) st.x=atan(p.x,-p.z)*.15915494+.5;
+        vec3 radiance = texture2D(panorama,st).rgb;
+        light = mix(light,radiance,room?.85:.59);
+      }
       gl_FragColor = vec4(light,1.);
     }`,
   }));
   studio.add(rig);
   const pmrem = new PMREMGenerator(renderer);
-  const map = pmrem.fromScene(studio, .022, .1, 25, {size: 128});
+  const map = pmrem.fromScene(studio,room?.029:.006,.1,25,{size:room?128:256});
+  probe?.dispose();
   rig.geometry.dispose(); rig.material.dispose(); pmrem.dispose();
-  return map.texture;
+  return map;
 }
 
 export class Studio {
@@ -84,21 +98,26 @@ export class Studio {
     this.ground = new Ground();
     this.anchor.add(this.vehicle.root, this.ground.plane);
     scene.add(this.anchor);
-    scene.environment = environment(renderer);
-    scene.environmentIntensity = .91;
-    const key = new DirectionalLight(0xfffaf3, 1.42);
-    key.position.set(-2.2,4.7,2.6);
+    this.lighting=lightProbe().catch(()=>null).then(probe=>{
+      this.studioHDR=environment(renderer,probe);
+      scene.environment=this.studioHDR.texture;
+    });
+    scene.environmentIntensity = .83;
+    const key = new DirectionalLight(0xfff9ef, 1.22);
+    key.position.set(-3.3,4.5,2.5);
     key.castShadow = true;
     key.shadow.mapSize.set(2048,2048);
-    key.shadow.radius = 3.5; key.shadow.bias = -.00032; key.shadow.normalBias = .002;
+    key.shadow.radius = 8; key.shadow.bias = -.00032; key.shadow.normalBias = .002;
+    key.shadow.intensity=.7;
     Object.assign(key.shadow.camera, {left:-1.55,right:1.55,top:1.55,bottom:-1.55,near:.2,far:11});
     key.target.position.y = .6;
     this.anchor.add(key, key.target);
-    const rim = new DirectionalLight(0xdce9ff,1.15);
+    const rim = new DirectionalLight(0xe4efff,1.4);
     rim.position.set(1.2,2.4,-3.5);
     this.anchor.add(rim);
+    this.key=key;this.rim=rim;
     this.target = {az: radians(views.main[1]), el: radians(views.main[2]), zoom:1,
-      px:0, py:0, left:0, right:0, lid:0};
+      px:0, py:0, left:0, right:0, lid:0,detail:0,fx:0,fy:0,fz:0,span:1};
     this.current = {...this.target};
     this.pointer = new Map();
     this.frame = 0;
@@ -109,19 +128,75 @@ export class Studio {
     this.attach();
   }
 
+  setPhoto(image) {
+    const {scene,renderer,key,rim}=this;
+    this.room?.map.dispose();
+    this.room=null;
+    this.photo=!!image;
+    scene.environmentRotation.y=0;
+    if(image) {
+      try {
+        const room=sampleRoom(image,this.w/this.h);
+        room.map=environment(renderer,room.probe,true);
+        scene.environment=room.map.texture;
+        key.color.copy(room.keyColor);key.intensity=room.direct;
+        rim.color.copy(room.rimColor);rim.intensity=.85;
+        renderer.toneMappingExposure=room.exposure;
+        this.room=room;
+      } catch {
+        // A browser may restrict reading some image formats. Keep the photo
+        // visible and use the studio lights if local sampling is unavailable.
+        scene.environment=this.studioHDR.texture;
+      }
+    } else {
+      scene.environment=this.studioHDR.texture;
+      key.color.set(0xfff9ef);key.intensity=1.22;key.position.set(-3.3,4.5,2.5);
+      rim.color.set(0xe4efff);rim.intensity=1.4;rim.position.set(1.2,2.4,-3.5);
+      renderer.toneMappingExposure=1.08;
+      this.ground.direction.set(1,-1);
+    }
+    renderer.shadowMap.needsUpdate=true;
+    this.request();
+  }
+
   async setConfig(state, immediate = false) {
-    if (!await this.vehicle.configure(state)) return false;
+    const [ready]=await Promise.all([this.vehicle.configure(state),this.lighting]);
+    if (!ready) return false;
     this.occlusion.setup(this.vehicle.root);
     this.config = state;
+    const pose=this.detailKey?detailView(this.detailKey,state):state;
     for (const part of ['left','right','lid']) {
-      this.target[part] = state[part];
-      if (immediate) this.current[part] = state[part];
+      this.target[part] = pose[part];
+      if (immediate) this.current[part] = pose[part];
     }
     this.vehicle.pose(this.current);
     this.renderer.shadowMap.needsUpdate = true;
     this.measurePending = true;
     this.request();
     return true;
+  }
+  inspect(zone,state) {
+    if(this.photo || this.immersive || zone===this.detailKey)return;
+    if(zone) {
+      const {az,el,...pose}=detailView(zone,state);
+      if(!this.detailKey) {
+        this.returnView={...this.target};
+        for(const k of ['fx','fy','fz','span'])this.current[k]=pose[k];
+      }
+      Object.assign(this.target,pose,{
+        detail:1,az:this.current.az+diff(this.current.az,radians(az)),el:radians(el),px:0,py:0,zoom:1,
+      });
+    } else if(this.returnView) {
+      const {az,el,px,py,zoom}=this.returnView;
+      Object.assign(this.target,{
+        detail:0,az:this.current.az+diff(this.current.az,az),el,px,py,zoom,
+        left:state.left,right:state.right,lid:state.lid,
+      });
+      this.returnView=null;
+    }
+    this.detailKey=zone;
+    this.measurePending=true;
+    this.request();
   }
   view(name, direct=false) {
     const [,az,el] = views[name];
@@ -135,6 +210,13 @@ export class Studio {
     if (!this.frame && !this.immersive) this.frame = requestAnimationFrame(this.render);
   }
   tick(time) {
+    const panels=!this.immersive && !this.photo;
+    if(this.lastMode!==panels || this.lastMaterials!==this.vehicle.mounted) {
+      this.lastMode=panels;this.lastMaterials=this.vehicle.mounted;
+      for(const part of this.vehicle.mounted)for(const m of part.materials){
+        if(m.userData.panels)m.userData.panels.value=panels;
+      }
+    }
     const dt = clamp((time - (this.timestamp ?? time - 16)) / 1000, .003, .05);
     this.timestamp = time;
     let changed = false, opening = false;
@@ -152,6 +234,15 @@ export class Studio {
       this.vehicle.pose(this.current);
       this.renderer.shadowMap.needsUpdate = true;
     }
+    if(this.room && this.room.yaw!==this.current.az) {
+      const az=this.room.yaw=this.current.az;
+      // When the user turns the bike the room and the window stay fixed.
+      this.scene.environmentRotation.y=az;
+      const key=this.key.position.copy(this.room.keyPosition).applyAxisAngle(up,az);
+      this.rim.position.copy(this.room.rimPosition).applyAxisAngle(up,az);
+      this.ground.direction.set(-key.x/3,key.z/3);
+      this.renderer.shadowMap.needsUpdate=true;
+    }
     if (this.measurePending && !opening && this.config) {
       this.bounds = this.vehicle.bounds();
       this.onmeasure?.(this.bounds);
@@ -168,7 +259,8 @@ export class Studio {
     if (w < 1 || h < 1) return;
     if (this.w !== w || this.h !== h || this.dpr !== devicePixelRatio) {
       this.w = w; this.h = h; this.dpr = devicePixelRatio;
-      renderer.setDrawingBufferSize(w, h, Math.min(devicePixelRatio, 2.5, Math.sqrt(4300000/w/h)));
+      // Smooth the fine trim and tread even on standard-density monitors.
+      renderer.setDrawingBufferSize(w,h,Math.min(Math.max(1.45,devicePixelRatio),2.5,Math.sqrt(4300000/w/h)));
     }
     const a = this.photo ? canvas.getBoundingClientRect() : this.aperture.getBoundingClientRect();
     const {lid,left,right,az,el,zoom} = s;
@@ -181,8 +273,11 @@ export class Studio {
     // The automatic studio framing would otherwise move both tyre contacts.
     const fit = this.photo ? Math.max(1.38/h,2.24/w)
       : Math.max(extentY/Math.max(a.height,1), extentX/Math.max(a.width,1));
-    const dist = (fit * h) / (2 * Math.tan(radians(camera.fov*.5)));
+    const close=s.span/Math.max(1,Math.min(a.width*.9,a.height*1.28));
+    const detail=this.photo?0:s.detail;
+    const dist = (MathUtils.lerp(fit,close,detail)*h) / (2*Math.tan(radians(camera.fov*.5)));
     const look = new Vector3(-.045, (high ? .71 : .62) + .00035*lid, .0011*(left-right));
+    if(detail)look.lerp(new Vector3(s.fx,s.fy,s.fz),detail);
     if (this.photo) look.set(0,.63,0);
     camera.position.set(Math.sin(az)*Math.cos(el), elevated, Math.cos(az)*Math.cos(el))
       .multiplyScalar(dist).add(look);
@@ -200,9 +295,9 @@ export class Studio {
       const margin=this.measuring ? 18 : (w<700 ? 11 : 9);
       const maxZoom=this.measuring ? 1.28 : Math.max(1.06,Math.min(1.56,1.04*h/w));
       const scale=clamp(Math.min((a.width-2*margin)/width,(a.height-2*margin)/height),.12,maxZoom);
-      camera.zoom = zoom*scale;
-      cx-=camera.zoom*(corners.maxX+corners.minX)/2;
-      cy-=camera.zoom*(corners.maxY+corners.minY)/2;
+      camera.zoom = zoom*MathUtils.lerp(scale,1,detail);
+      cx-=camera.zoom*(corners.maxX+corners.minX)*(1-detail)/2;
+      cy-=camera.zoom*(corners.maxY+corners.minY)*(1-detail)/2;
     }
     camera.setViewOffset(w,h, w*.5-cx, h*.5-cy, w,h);
     camera.updateMatrixWorld();
@@ -235,6 +330,7 @@ export class Studio {
     if (this.immersive) return;
     const changed = this.tick(time);
     this.fit();
+    this.ground.reflect(this.renderer,this.scene,this.camera,!this.photo);
     this.occlusion.draw(this.renderer,this.scene,this.camera);
     this.onframe?.(this.current,changed);
     if (changed) this.request();
@@ -251,6 +347,7 @@ export class Studio {
     const hits = this.ray.intersectObject(this.vehicle.root,true);
     for (const {object} of hits) {
       if (object.material.name === 'PLEXI_TRANSPARENT') continue;
+      if(this.detailKey)return object.material.userData.zone || null;
       for (let o=object; o; o=o.parent) if (o.userData.joint) return o.userData.joint;
       return object.material.userData.zone || null;
     }

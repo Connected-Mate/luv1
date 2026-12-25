@@ -9,9 +9,10 @@
   <title>ANY LUV1 · Studio 3D</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23161615'/%3E%3Cpath d='M20 14h9v28h17v8H20z' fill='white'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://www.datocms-assets.com" crossorigin>
+  <link rel="preload" href="https://www.datocms-assets.com/196652/1787317812-base_frame.glb" as="fetch" crossorigin>
   <link rel="preload" href="geist.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=6c040831a9fe">
-  <script type="module" src="app.js?v=92bb9b406ccb"></script>
+  <link rel="stylesheet" href="style.css?v=2397bb4c0d87">
+  <script type="module" src="app.js?v=53711491bda0"></script>
 </head>
 <body>
   <main>
@@ -31,11 +32,11 @@
         </h1>
         <button data-act="xr-quiet" id="xr-quiet" class="small-action">Masquer</button>
         <div class="top-actions">
-          <button data-act="specs" aria-controls="drawer" aria-expanded="false" class="quiet" id="spec-button">Fiche technique</button>
-          <button data-act="place" class="primary" id="place-button" disabled>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3"/><path d="m12 6 5.2 3v6L12 18l-5.2-3V9L12 6Zm0 6 5.2-3M12 12 6.8 9M12 12v6"/></svg>
-            Voir chez moi
-          </button>
+          <div class="languages" role="group" aria-label="Langue">
+            <button type="button" lang="fr" aria-label="FR · Français" aria-pressed="true" data-lang="fr">FR</button>
+            <button type="button" lang="en" aria-label="EN · English" aria-pressed="false" data-lang="en">EN</button>
+          </div>
+          <button data-act="place" class="primary" id="place-button" disabled></button>
           <button data-act="exit-space" class="primary" id="exit-space">Quitter</button>
         </div>
       </header>
@@ -57,15 +58,21 @@
             <button data-tab="views" aria-pressed="false">Vues</button>
           </nav>
         </section>
-        <button data-act="reset" id="reset" class="utility" aria-label="Réinitialiser la configuration" title="Réinitialiser">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7" aria-hidden="true"><path d="M4 10a8.3 8.3 0 1 1 1.65 7M4 4.7V10h5.3"/></svg><span>Réinitialiser</span>
-        </button>
-        <button data-act="share" id="share" class="utility" aria-label="Partager la configuration" title="Partager">
-          <span>Partager</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" aria-hidden="true"><path d="M8 6.5 12 2.5l4 4M12 3v11M7 10H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2"/></svg>
-        </button>
+        <div class="helpers start">
+          <button data-act="reset" id="reset" class="utility" aria-label="Réinitialiser"></button>
+          <button data-act="expand" id="expand" class="utility" aria-pressed="false" aria-label="Agrandir"></button>
+        </div>
+        <div class="helpers end">
+          <button data-act="specs" id="spec-button" class="utility" aria-controls="drawer" aria-expanded="false" aria-label="Dimensions"></button>
+          <button data-act="share" id="share" class="utility" aria-label="Partager"></button>
+        </div>
       </div>
       <aside id="drawer" aria-labelledby="drawer-title" hidden>
-        <div class="drawer-header"><h2 id="drawer-title" tabindex="-1"></h2><button class="close" aria-label="Fermer" data-act="close"></button></div>
+        <div class="drawer-header">
+          <h2 id="drawer-title" tabindex="-1"></h2>
+          <button data-act="inspect" id="inspect" aria-label="Gros plan" aria-pressed="false" hidden></button>
+          <button class="close" aria-label="Fermer" data-act="close"></button>
+        </div>
         <div id="drawer-content"></div>
       </aside>
       <div id="note" role="status" hidden></div>
@@ -74,10 +81,10 @@
   </main>
   <dialog id="modal" aria-labelledby="modal-title">
     <button class="close" data-act="dismiss" aria-label="Fermer"></button>
-    <h2 id="modal-title"></h2>
+    <h2 id="modal-title" tabindex="-1"></h2>
     <div id="modal-content"></div>
   </dialog>
   <input type="file" id="photo-input" accept="image/*" hidden>
-  <noscript>Activez JavaScript pour voir le modèle 3D.</noscript>
+  <noscript lang="fr">Activez JavaScript pour voir le modèle 3D. Enable JavaScript to view the 3D model.</noscript>
 </body>
 </html>

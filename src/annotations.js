@@ -1,5 +1,6 @@
 import {PerspectiveCamera, Vector3} from 'three';
 import {views, labels, openingAngles, visibleOpening} from './config.js';
+import {hingeText} from './language.js';
 import {cm} from './panels.js';
 
 export function markJoints(studio, buttons, enabled) {
@@ -22,7 +23,7 @@ export function markJoints(studio, buttons, enabled) {
     }
     button.hidden = false;
     button.style.transform = `translate3d(${(x-23).toFixed(2)}px,${(y-23).toFixed(2)}px,0)`;
-    button.setAttribute('aria-label','Ouvrir la '+labels[key].toLowerCase());
+    button.setAttribute('aria-label',hingeText(labels[key],true));
   }
 }
 
@@ -70,8 +71,15 @@ export function preview(studio, canvas, name) {
     .multiplyScalar(name==='top'?3.74:joint?4.65:studio.config.shield===9?4.3:4.14).add(look);
   c.lookAt(look);
   const d=r.getPixelRatio();
+  const reflection=studio.ground.plane.material.uniforms.strength;
+  const previous=reflection.value;
+  reflection.value=0;
+  // A temporary look inside the boot must never be shown in a shared build.
+  if(name==='current')studio.vehicle.pose(studio.config);
   r.setViewport(0,0,w/d,h/d); r.setScissor(0,0,w/d,h/d); r.setScissorTest(true);
   r.render(scene,c);
+  if(name==='current')studio.vehicle.pose(studio.current);
+  reflection.value=previous;
   target.clearRect(0,0,canvas.width,canvas.height);
   target.drawImage(r.domElement,0,r.domElement.height-h,w,h,0,0,canvas.width,canvas.height);
   r.setScissorTest(false); r.setViewport(0,0,studio.w,studio.h);

@@ -1,11 +1,14 @@
 import {
-  DepthTexture, DoubleSide, Matrix4, MeshDepthMaterial, Vector2, WebGLRenderTarget,
+  AdditiveBlending, Color, DepthTexture, DoubleSide, LinearMipmapLinearFilter, Matrix4,
+  ShaderMaterial, Vector2, WebGLRenderTarget,
 } from 'three';
+import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 
 // Short-range occlusion follows the doors, bags and tray, independently of paint.
 // Only the vehicle writes depth. Glass, contact shadows, XR and thumbnails skip it.
 const layer=10;
 const header=`
+  varying float vCavity;
   uniform bool useProximity;
   uniform sampler2D closeDepth;
   uniform mat4 unproject;
@@ -35,8 +38,42 @@ const header=`
 
 export class Occlusion {
   constructor() {
-    this.depth=new MeshDepthMaterial({side:DoubleSide,colorWrite:false});
-    this.target=new WebGLRenderTarget(1,1,{depthTexture:new DepthTexture(1,1)});
+    // Keep only visible LED radiance in the spare colour channels of the
+    // proximity pass. A little lens scatter softens the emitters, never the paint.
+    this.depth=new ShaderMaterial({
+      side:DoubleSide, uniforms:{led:{value:new Color()}},
+      vertexShader:`void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`uniform vec3 led;void main(){gl_FragColor=vec4(led,1.);}`,
+    });
+    this.depth.onBeforeRender=(renderer,scene,camera,geometry,obj)=>{
+      const m=obj.material;
+      this.depth.uniforms.led.value.copy(m.emissive).multiplyScalar(Math.min(1,m.emissiveIntensity));
+      this.depth.uniformsNeedUpdate=true;
+    };
+    this.target=new WebGLRenderTarget(1,1,{
+      depthTexture:new DepthTexture(1,1), generateMipmaps:true,minFilter:LinearMipmapLinearFilter,
+    });
+    this.glow=new FullScreenQuad(new ShaderMaterial({
+      uniforms:{lamps:{value:this.target.texture},radius:{value:1}},
+      blending:AdditiveBlending,transparent:true,premultipliedAlpha:true,depthTest:false,depthWrite:false,
+      vertexShader:`varying vec2 coord;
+        void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+      fragmentShader:`
+        varying vec2 coord;
+        uniform sampler2D lamps;
+        uniform float radius;
+        vec3 halo(float level) {
+          vec2 offset=vec2(.55*exp2(level))/vec2(textureSize(lamps,0));
+          return .25*(textureLod(lamps,coord+offset,level).rgb+
+                      textureLod(lamps,coord-offset,level).rgb+
+                      textureLod(lamps,coord+vec2(offset.x,-offset.y),level).rgb+
+                      textureLod(lamps,coord+vec2(-offset.x,offset.y),level).rgb);
+        }
+        void main(){
+          vec3 scatter=.115*halo(radius)+.126*halo(radius+1.6)+.108*halo(radius+3.);
+          gl_FragColor=vec4(scatter,0.);
+        }`,
+    }));
     this.uniforms={
       useProximity:{value:false}, closeDepth:{value:this.target.depthTexture},
       unproject:{value:new Matrix4()}, projectionScale:{value:new Vector2()}, inverseSize:{value:new Vector2()},
@@ -44,9 +81,11 @@ export class Occlusion {
     this.installed=new WeakSet();
   }
   setup(root) {
+    this.lit=false;
     root.traverse(mesh=>{
       if (!mesh.isMesh) return;
       const mat=mesh.material;
+      if(mat.emissiveIntensity>0 && mat.emissive.getHex()!==0)this.lit=true;
       if (mat.transparent) {mesh.layers.disable(layer);return;}
       mesh.layers.enable(layer);
       if (this.installed.has(mat)) return;
@@ -56,8 +95,18 @@ export class Occlusion {
       mat.onBeforeCompile=(shader,renderer)=>{
         before.call(mat,shader,renderer);
         Object.assign(shader.uniforms,this.uniforms);
-        shader.fragmentShader=header+shader.fragmentShader.replace('#include <opaque_fragment>', `
-          if (useProximity) outgoingLight *= nearby(vViewPosition, normal);
+        shader.vertexShader='attribute float cavity; varying float vCavity;\n'+shader.vertexShader.replace(
+          '#include <begin_vertex>', '#include <begin_vertex>\n vCavity=cavity/63.;');
+        shader.fragmentShader=header+shader.fragmentShader.replace('#include <aomap_fragment>',`
+          #include <aomap_fragment>
+          float closedIn=clamp(vCavity,0.,1.);
+          float access=1.-.84*closedIn;
+          reflectedLight.indirectDiffuse*=access;
+          reflectedLight.indirectSpecular*=access;
+          reflectedLight.directDiffuse*=1.-.46*closedIn;
+          reflectedLight.directSpecular*=1.-.21*closedIn;
+        `).replace('#include <opaque_fragment>', `
+          if (useProximity) outgoingLight *= mix(1.,nearby(vViewPosition, normal),.83);
           #include <opaque_fragment>
         `);
       };
@@ -69,6 +118,7 @@ export class Occlusion {
     const {width:w,height:h}=renderer.domElement;
     const scale=Math.min(1,Math.sqrt(2300000/(w*h)));
     target.setSize(Math.ceil(w*scale),Math.ceil(h*scale));
+    target.texture.generateMipmaps=this.lit;
     const mask=camera.layers.mask;
     const shadowUpdate=renderer.shadowMap.needsUpdate;
     renderer.shadowMap.needsUpdate=false;
@@ -87,5 +137,12 @@ export class Occlusion {
     u.useProximity.value=true;
     renderer.render(scene,camera);
     u.useProximity.value=false;
+    if(this.lit) {
+      const clear=renderer.autoClear;
+      renderer.autoClear=false;
+      this.glow.material.uniforms.radius.value=Math.max(.7,Math.log2(Math.min(target.width,target.height)*.0034));
+      this.glow.render(renderer);
+      renderer.autoClear=clear;
+    }
   }
 }
