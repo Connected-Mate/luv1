@@ -437,7 +437,7 @@ export class Studio {
         case 'ArrowDown': target.el=Math.max(radians(1.2),target.el-.12); break;
         case '+': case '=': this.magnify(1.14); break;
         case '-': this.magnify(.88); break;
-        case 'Home': case '0': this.view('main'); break;
+        case 'Home': case '0': this.onhome?.(); e.preventDefault();return;
         default: return;
       }
       this.onorbit?.(); this.request(); e.preventDefault();

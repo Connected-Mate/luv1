@@ -29,7 +29,7 @@ before(async()=>{
 });
 after(async()=>{ await browser?.close();server?.close(); });
 
-async function visit(t,mobile=false,locale='fr-FR') {
+async function visit(t,mobile=false,locale='fr-FR',reflections=false) {
   const page=await browser.newPage({
     viewport:mobile?{width:390,height:844}:{width:1366,height:768},
     hasTouch:mobile,isMobile:mobile,locale,reducedMotion:'reduce',
@@ -40,7 +40,7 @@ async function visit(t,mobile=false,locale='fr-FR') {
   page.on('request',req=>{ if (req.method()!=='GET') errors.push(req.method()+' '+req.url()); });
   t.after(async()=>{ await page.close();assert.deepEqual(errors,[]); });
   page.setDefaultTimeout(35000);
-  if (mobile) await page.addInitScript(virtualDevice);
+  if (mobile) await page.addInitScript(virtualDevice,{reflections});
   const ready=()=>page.waitForSelector('body[data-ready=true][data-busy=false]',{state:'attached'});
   await page.goto(url);await ready();
   const click=async selector=>{await page.locator(selector).click();await ready();};
@@ -117,6 +117,10 @@ test('Langue, nuancier, inspection intérieure et variantes Apple restent synchr
   assert.match(await page.locator('.palette-detail h3').innerText(),/Organiser/);
   assert.equal(new URL(page.url()).searchParams.get('lang'),'en');
   assert.deepEqual(state(),original);
+  await page.locator('#view').press('Home');
+  assert.equal(await page.locator('#inspect').getAttribute('aria-pressed'),'false');
+  assert.deepEqual(state(),original);
+  await click('#inspect');
   await click('#place-button');
   const archive=readZip(await download(page,'#download a'));
   const selected=readUSDC(archive.get('LUV1.usdc')).getPrimAtPath('/LUV1').metadata.variants;
@@ -183,6 +187,30 @@ test('WebXR simulé, déplacement, personnalisation, refus caméra et photo loca
   assert.equal(png.toString('ascii',1,4),'PNG');
   await click('#exit-space');
   assert.ok(await page.locator('#place-button').isVisible());
+});
+
+test('WebXR simulé, reflets chauds puis froids et perte de la sonde',async t=>{
+  const {page,click,state}=await visit(t,true,'en-GB',true);
+  const original=state();
+  await click('#place-button');
+  await click('[data-act=xr]');
+  await page.evaluate(()=>window.floorDetected=true);
+  await click('#place-now');
+  await page.waitForFunction(()=>window.lightReadings.length===1);
+  await page.evaluate(()=>window.changeLight([170,209,255,255]));
+  await page.waitForFunction(()=>window.lightReadings.length===2);
+  await page.evaluate(()=>window.changeLight(null));
+  await page.waitForFunction(()=>window.lightReadings.length===3);
+  const [warm,cool,lost]=await page.evaluate(()=>window.lightReadings);
+  for(const light of [warm,cool,lost]) {
+    assert.ok(light.count>1000);
+    assert.equal(light.error,0);
+  }
+  assert.ok(warm.red>cool.red+10 && cool.blue>warm.blue+10);
+  assert.ok(lost.red>cool.red+5 && lost.blue>warm.blue+5);
+  await click('#exit-space');
+  await page.waitForFunction(()=>window.floorScanCancelled);
+  assert.deepEqual(state(),original);
 });
 
 test('Les roues restent en place sur une photo après ouverture ou changement de pare-brise',async t=>{

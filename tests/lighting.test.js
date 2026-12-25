@@ -60,6 +60,38 @@ test('L’estimation WebXR est facultative, suit la pièce et se réinitialise �
   assert.equal(studio.scene.environmentIntensity,.83);
 });
 
+test('La sonde tente le format standard uniquement si la haute dynamique est indisponible',async()=>{
+  const studio={
+    key:new DirectionalLight(),rim:new DirectionalLight(),scene:{environmentIntensity:.83},
+    ground:{direction:new Vector2(1,-1)},anchor:new Group(),
+    renderer:{xr:{getReferenceSpace:()=>({})},shadowMap:{needsUpdate:false}},
+  };
+  const start=studio.key.position.clone();
+  for(const name of ['NotAllowedError','NotSupportedError']) {
+    const calls=[];
+    const tracker=trackRoomLight({
+      preferredReflectionFormat:'rgba16f',
+      async requestLightProbe(options) {
+        calls.push(options?.reflectionFormat);
+        if(options)throw new DOMException('Unavailable',name);
+        return {probeSpace:{}};
+      },
+    },studio);
+    await Promise.resolve();await Promise.resolve();
+    const supported=name==='NotSupportedError';
+    assert.deepEqual(calls,supported?['rgba16f',undefined]:['rgba16f']);
+    tracker.update({
+      getPose:()=>null,getLightEstimate:()=>({
+        primaryLightDirection:{x:1,y:.3,z:0},primaryLightIntensity:{x:1.9,y:1,z:.65},
+      }),
+    },101);
+    assert.equal(studio.key.position.x>0,supported);
+    tracker.update({getLightEstimate(){throw Error('Session ended');}},350);
+    assert.deepEqual(studio.key.position,start);
+    tracker.dispose();
+  }
+});
+
 test('Les coefficients de visibilité ne contiennent que des valeurs de 0 à 63',async()=>{
   const dir=new URL('../src/light/',import.meta.url);
   const files=(await readdir(dir)).filter(name=>name.endsWith('.bin'));

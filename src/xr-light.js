@@ -1,4 +1,5 @@
 import {Color,Quaternion,Vector3} from 'three';
+import {reflectionFilter} from './xr-reflections.js';
 
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const tint=(r,g,b)=>{
@@ -15,15 +16,51 @@ export function trackRoomLight(session,studio) {
     color:light.color.clone(),position:light.position.clone(),intensity:light.intensity,
   }));
   const fill=scene.environmentIntensity;
+  const original=scene.environment,initialRotation=scene.environmentRotation?.clone();
+  let filter,reflectionDue=true,lastCapture=-Infinity;
+  const refresh=()=>{reflectionDue=true;};
   const axis=new Vector3(0,1,0),direction=new Vector3(),rotation=new Quaternion();
 
   if(session.requestLightProbe) {
     (async()=>{
       try {
-        const estimate=await session.requestLightProbe();
-        if(!ended)probe=estimate;
+        const format=session.preferredReflectionFormat;
+        let estimate;
+        try {
+          estimate=await session.requestLightProbe(format?{reflectionFormat:format}:{});
+        } catch(e) {
+          if(ended || format!=='rgba16f' || e.name!=='NotSupportedError')return;
+          estimate=await session.requestLightProbe();
+        }
+        if(ended)return;
+        probe=estimate;
+        probe.addEventListener?.('reflectionchange',refresh);
       } catch { /* Optional on WebXR devices. Keep the existing lighting. */ }
     })();
+  }
+  function resetReflections() {
+    if(!filter)return;
+    scene.environment=original;
+    scene.environmentRotation.copy(initialRotation);
+    filter.dispose();filter=null;
+  }
+  function reflections(time,orientation) {
+    if(reflectionDue && time-lastCapture>=600 && original?.isPMREMTexture) {
+      reflectionDue=false;
+      lastCapture=time;
+      try {
+        const binding=renderer.xr.getBinding?.();
+        const handle=binding?.getReflectionCubeMap?.(probe);
+        if(handle){
+          filter??=reflectionFilter(renderer,original);
+          scene.environment=filter.filter(handle);
+        } else resetReflections();
+      } catch {
+        probe.removeEventListener?.('reflectionchange',refresh);
+        resetReflections();
+      }
+    }
+    if(filter && orientation)scene.environmentRotation.setFromQuaternion(rotation.copy(orientation));
   }
   function update(frame,time) {
     if(!probe || (time-previous<125 && yaw===anchor.rotation.y))return;
@@ -34,7 +71,8 @@ export function trackRoomLight(session,studio) {
       light=frame.getLightEstimate(probe);
       if(!light)return;
       orientation=frame.getPose(probe.probeSpace,renderer.xr.getReferenceSpace())?.transform.orientation;
-    } catch {probe=null;return;}
+    } catch {dispose();return;}
+    reflections(time,orientation);
     const sh=light.sphericalHarmonicsCoefficients;
     if(sh?.length>=3) {
       // The zero-order coefficient is the average radiance, scaled by sqrt(4π).
@@ -64,6 +102,9 @@ export function trackRoomLight(session,studio) {
     }
   }
   function dispose() {
+    if(ended)return;
+    probe?.removeEventListener?.('reflectionchange',refresh);
+    resetReflections();
     ended=true;probe=null;
     [key,rim].forEach((light,i)=>{
       light.color.copy(before[i].color);

@@ -149,7 +149,12 @@ function showcase() {
 }
 
 function resetView() {
+  if(studio?.detailKey) {
+    studio.inspect(null,state);
+    detailButton(true,false);
+  }
   view='main'; studio?.view(view);
+  for(const button of $$('[data-view]'))button.setAttribute('aria-pressed',button.dataset.view===view);
 }
 function direct(key, value) {
   state=update(state,{[key]:value});
@@ -392,6 +397,7 @@ function start() {
     return;
   }
   studio.ontap=tap;
+  studio.onhome=resetView;
   studio.onhint=hint;
   studio.onorbit=()=>{
     view='';
