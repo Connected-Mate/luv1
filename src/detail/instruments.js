@@ -1,4 +1,4 @@
-import {CanvasTexture, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace} from 'three';
+import {CanvasTexture, MeshPhysicalMaterial, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace} from 'three';
 import {bolt} from './parts.js';
 
 function texture(w,h,color=true) {
@@ -51,10 +51,17 @@ export function gripRubber() {
 // and the light indicator follow the scene. The charge is illustrative.
 export function display(light,speed=0) {
   const map=texture(476,668);
-  const face=new MeshStandardMaterial({
-    name:'LCD',map,roughness:.158,metalness:.04,emissiveMap:map,
+  const face=new MeshPhysicalMaterial({
+    name:'LCD',map,roughness:.113,metalness:.026,emissiveMap:map,
+    clearcoat:.56,clearcoatRoughness:.075,
     emissive:0xffffff,emissiveIntensity:.78,
   });
+  screenFinish(face);
+  updateDisplay(face,light,speed);
+  return face;
+}
+
+export function screenFinish(face) {
   face.userData.artwork=true;
   // Anti-reflective coating. Retain the highlight at a grazing angle
   // without bleaching the backlit figures when facing the screen.
@@ -66,8 +73,6 @@ export function display(light,speed=0) {
       #include <opaque_fragment>
     `);
   };
-  updateDisplay(face,light,speed);
-  return face;
 }
 
 const segments=['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg'];
@@ -129,16 +134,27 @@ export function consolePanel(assembly) {
   // Local Y runs up the oblique display and Z points towards the rider.
   const panel=assembly.label('Instrument').at(-460,1050,0).turn(0,0,65).turn(0,90);
   const hood=panel.at(0,-2,2);
+  // The casting has a recess for the wiring at the foot of the display.
+  // A shaped boot bridges the gap and seats the bottom lip of the bezel.
+  panel.at(0,-46.8,1.67).plate('joint',42.3,31.9,2.1,4.11,.58);
+  panel.at(0,-46.2,3.55).plate('shell',40.94,31.21,1.73,3.94,.76);
+  panel.at(0,-35.54,4.71).plate('joint',39.9,3.27,1.36,1.55,.59);
   hood.plate('shell',50,68,4.2,5,1.08);
   hood.at(0,0,4).plate('joint',46,64,1.27,3.8,.46);
   hood.at(0,0,5).plate('gunmetal',44.3,62.2,.67,3.2,.27);
   hood.at(0,0,5.55).plate('recess',43.4,61.3,.51,3,.18);
-  hood.at(0,0,6.03).plate('lcd',39,54.74,.22,1.54,.05);
+  hood.at(0,0,5.94).plate('lever',40.16,55.86,.26,1.91,.123);
+  hood.at(0,0,6.15).plate('lcd',39,54.74,.22,1.54,.05);
   hood.at(0,33,3).turn(78).plate('shell',54,12,2.4,2,.75);
   for(const s of [-1,1]){
     for(const y of [-115.6,-79.25]) {
       const hole=panel.at(48.45*s,y,41.47);
-      hole.at(0,0,-3.3).disk('joint',5.81,3.42,.34,24);
+      // Circular seats hide the stepped polygonal bores in the reduced GLB.
+      hole.turnPart('satin',[
+        [-1.76,8.36],[1.14,8.36],[1.75,8.23],[2.25,7.86],[2.43,7.21],
+        [2.43,6.22],[2.35,5.96],[2.03,5.69],[-1.76,5.69],[-1.76,8.36],
+      ],36);
+      hole.at(0,0,-3.3).disk('joint',5.81,3.42,.34,32);
       bolt(hole,4.84,'gunmetal');
     }
   }

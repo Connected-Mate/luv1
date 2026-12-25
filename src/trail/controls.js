@@ -16,6 +16,7 @@ const modes=()=>({
   wheel:['wheel',t('Roue','Wheel')],
   orbit:['orbit',t('Libre','Free')],
   cockpit:['cockpit',t('Guidon','Cockpit')],
+  display:['gauge',t('Compteur','Display')],
 });
 function route(active,cockpit=false) {
   const url=new URL(location.href);
@@ -223,7 +224,7 @@ export class RideUI {
       this.menu(false);
       canvas.setPointerCapture(e.pointerId);
       canvas.dataset.cursor='grabbed';
-      points.set(e.pointerId,{x:e.clientX,y:e.clientY,tap:points.size===0});
+      points.set(e.pointerId,{x:e.clientX,y:e.clientY,tap:points.size===0&&e.button===0});
       if(points.size>1)for(const p of points.values())p.tap=false;
     });
     on('pointermove',e=>{
@@ -243,8 +244,13 @@ export class RideUI {
       a.x=x;a.y=y;
     });
     for(const type of ['pointerup','pointercancel','lostpointercapture'])on(type,e=>{
-      if(type==='pointerup' && points.get(e.pointerId)?.tap && document.body.classList.contains('ride-clean')){
-        this.action('clean');
+      if(type==='pointerup' && points.get(e.pointerId)?.tap){
+        const ride=this.studio.ride;
+        if(document.body.classList.contains('ride-clean'))this.action('clean');
+        else if(ride.hitsDisplay(e.clientX,e.clientY)) {
+          ride.director.switchTo(ride.director.mode==='display'?'cockpit':'display',reduced.matches);
+          this.cameraLabel();this.studio.request();
+        }
       }
       points.delete(e.pointerId);
       if(!points.size)canvas.dataset.cursor='';

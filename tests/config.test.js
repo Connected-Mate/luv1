@@ -25,6 +25,16 @@ test('Les liens inconnus et valeurs hors limites sont ignorés',()=>{
   assert.deepEqual(decode('#v1.01..u1'),update(defaults,{body:'a8acad',left:1}));
 });
 
+test('Le dernier identifiant compact reste réservé au téléphone et les liens antérieurs restent valides',()=>{
+  assert.equal(encode({...defaults,phone:2}),'#v1.z2');
+  assert.deepEqual(decode('#v1.z1'),{...defaults,phone:1});
+  assert.deepEqual(decode('#v1.z3'),defaults);
+  const legacy={...defaults,fork:7,tyres:10,lid:100,mirrors:0,steer:0};
+  assert.equal(encode(legacy),'#v1.h7.ia.w2s.x0.y0');
+  assert.deepEqual(decode('#v1.h7.ia.w2s.x0.y0'),legacy);
+  assert.ok(Object.keys(defaults).length<=36,'v1 encodes each key in one base-36 digit');
+});
+
 test('Un lien ouvert présente le côté utile du coffre',()=>{
   assert.equal(visibleOpening(defaults),null);
   assert.equal(visibleOpening(decode('#v1.u2s.v2s.w2s')),'left');

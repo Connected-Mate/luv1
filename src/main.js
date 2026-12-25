@@ -1,5 +1,5 @@
 import {Studio} from './studio.js';
-import {availableZones, defaults, decode, encode, labels, openingAngles, update, visibleOpening, zones, swatches, closeViews, isCloseView, viewGroup} from './config.js';
+import {availableZones, defaults, decode, encode, labels, openingAngles, update, visibleOpening, zones, swatches, closeLabel, isCloseView, viewGroup} from './config.js';
 import {access, allLabel, angles, dimensions, equipment, paintOptions, quickColors, showSteering, specifications} from './panels.js';
 import {guides, markJoints, preview} from './annotations.js';
 import {Space} from './space.js';
@@ -165,6 +165,7 @@ function viewLink(key) {
 }
 function focusPart(key,direct=false) {
   if(!studio?.config || studio.photo || studio.immersive || !isCloseView(key))return;
+  if(key==='phone'&&!state.phone)key='cockpit';
   if(!drawer.hidden)panel(null);
   tooltip(null);
   const changeStrip=viewGroup(key)!==viewGroup(studio.detailKey);
@@ -176,7 +177,7 @@ function focusPart(key,direct=false) {
     for(const b of $$('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
     showSteering(choices,state.steer,key==='cockpit');
   }
-  $('#a11y').textContent=term(closeViews[key][0]);
+  $('#a11y').textContent=term(closeLabel(key,state));
 }
 function leaveCloseView() {
   studio.inspect(null,state);
@@ -317,7 +318,7 @@ function tap(key) {
 }
 function hint(key,x,y) {
   if (body.classList.contains('showcase'))return;
-  if (isCloseView(key))tooltip(term(closeViews[key][0]),x,y);
+  if (isCloseView(key))tooltip(term(closeLabel(key,state)),x,y);
   else if(key==='ride')tooltip(t('Démarrer la balade','Start ride'),x,y);
   else if(key==='light')tooltip(state.light?t('Éteindre les feux','Turn lights off'):t('Allumer les feux','Turn lights on'),x,y);
   else if(key==='pullLeft'||key==='pullRight')tooltip(t('Maintenir pour freiner','Hold to brake'),x,y);

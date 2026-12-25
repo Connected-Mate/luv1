@@ -1,4 +1,4 @@
-import {availableZones, settings, zones, labels, finishes, paletteFor, swatches, cargoFits, views, cockpitViews, mechanicalViews, steeringDegrees} from './config.js';
+import {availableZones, settings, zones, labels, finishes, paletteFor, swatches, cargoFits, views, cockpitViews, mechanicalViews, steeringDegrees,closeLabel} from './config.js';
 import {assetURL} from './sources.js';
 import {icon,partIcons} from './icons.js';
 import {language,t,term,percent,decimal} from './language.js';
@@ -92,8 +92,10 @@ export function angles(current,group,c) {
     {...views,cockpit:cockpitViews.cockpit,brake:['Détails']};
   const back=group?`<button data-act="all-views">${icon('back')}${t('Retour','Back')}</button>`:'';
   const toggle=group?`<button data-act="light" aria-pressed="${!!c.light}">${icon('light')}${term('Feux')}</button>`:'';
-  return `<div class="views ${group?'in-'+group:'all-views'}">${back}${Object.entries(list).map(([v,[label]])=>{
-    const short=({'controls-left':'Gauche','controls-right':'Droite',spring:'Ressort',taillight:'Feu AR',brake:group?'Frein':'Détails'})[v];
+  const visible=Object.entries(list).filter(([v])=>v!=='phone'||c.phone);
+  return `<div class="views ${group?'in-'+group:'all-views'}">${back}${visible.map(([v,[label]])=>{
+    const short=({main:'Vue ¾','controls-left':'Gauche','controls-right':'Droite',phone:c.phone===1?'Support':'Tél.',spring:'Ressort',taillight:'Feu AR',brake:group?'Frein':'Détails'})[v];
+    if(group)label=closeLabel(v,c);
     return `<button aria-pressed="${current===v}" aria-label="${term(label)}" data-view="${v}"><canvas width="192" height="120" aria-hidden="true"></canvas>${term(short||label)}</button>`;
   }).join('')}${toggle}</div>${group==='cockpit'?steering(c.steer,current!=='cockpit'):''}`;
 }
@@ -128,7 +130,7 @@ function setting(c,key) {
 export function equipment(c,open) {
   const groups=[
     ['body',t('Carrosserie','Bodywork'),['panel','pattern','saddle']],
-    ['wheel',t('Avant et roues','Front end and wheels'),['fork','tyres','steer','shield','tint','mirrors','light']],
+    ['wheel',t('Avant et roues','Front end and wheels'),['fork','tyres','steer','phone','shield','tint','mirrors','light']],
     ['inner',t('Coffre','Storage')+' · 120 L',['top','floor','shelf','cargo']],
     ['bag',t('Bagagerie','Luggage'),['grab','rack','racks','extra']],
   ];

@@ -9,6 +9,7 @@ import { assetURL } from './sources.js';
 import { parts } from './config.js';
 import {prepareSurface} from './surface.js';
 import {cockpit} from './detail/cockpit.js';
+import {phoneKit} from './detail/phone.js';
 import {hardware} from './detail/hardware.js';
 import {contactPatch,linkSteering} from './detail/steering.js';
 import {lampCover,lamps,projectors} from './detail/lighting.js';
@@ -62,6 +63,33 @@ function pattern(id) {
     return map;
   });
 }
+function prepareMesh(mesh,id) {
+  mesh.castShadow = !mesh.material.transparent;
+  mesh.receiveShadow = !mesh.material.transparent;
+  mesh.userData.source = id;
+  mesh.geometry.computeBoundingBox();
+  mesh.geometry.computeBoundingSphere();
+  // A sparse point cloud keeps the entire vehicle in frame during rotations.
+  const pos=mesh.geometry.attributes.position, sample=[];
+  const stride=Math.max(1,Math.floor(pos.count/112));
+  for (let i=0;i<pos.count;i+=stride) sample.push(new Vector3().fromBufferAttribute(pos,i));
+  mesh.userData.sample=sample;
+}
+
+// Keep this optional assembly outside the baked vertex order. Build it once,
+// after the first request, on the same local axis as the steering clamps.
+function fitPhone(base,level) {
+  if(level&&!base.handset){
+    const kit=base.handset=new Group();
+    base.materials.push(...phoneKit(kit,base.group.getObjectByName('BaseFrame033')?.material.map));
+    for(const item of kit.children)prepareMesh(item,base.id);
+    base.joints.find(j=>j.key==='steer').neutral.add(kit);
+  }
+  if(base.handset)for(const item of base.handset.children){
+    item.visible=level>=(item.userData.detail==='Mount'?1:2);
+  }
+}
+
 function loadPart(id) {
   return resource(id, async url => {
     const [gltf,light] = await Promise.all([loader.loadAsync(url),cavity(id).catch(()=>null)]);
@@ -78,16 +106,7 @@ function loadPart(id) {
       const original = mesh.material;
       if (!materials.has(original)) materials.set(original, studioMaterial(original));
       mesh.material = materials.get(original);
-      mesh.castShadow = !mesh.material.transparent;
-      mesh.receiveShadow = !mesh.material.transparent;
-      mesh.userData.source = id;
-      mesh.geometry.computeBoundingBox();
-      mesh.geometry.computeBoundingSphere();
-      // A sparse point cloud keeps the entire vehicle in frame during rotations.
-      const pos=mesh.geometry.attributes.position, sample=[];
-      const stride=Math.max(1,Math.floor(pos.count/112));
-      for (let i=0;i<pos.count;i+=stride) sample.push(new Vector3().fromBufferAttribute(pos,i));
-      mesh.userData.sample=sample;
+      prepareMesh(mesh,id);
     });
     illuminate(group,light);
     // The exported hinges use different local axes and durations.
@@ -296,6 +315,7 @@ export class Vehicle {
       state.panel === 12 && state.pattern <= 2 ? Promise.all([pattern(pat), pattern(pat + 1)]) : [],
     ]);
     if (revision !== this.revision) return false;
+    const base=pieces.find(p=>p.id===5);
     const altered = pieces.length !== this.mounted.length || pieces.some((p,i) => p !== this.mounted[i]);
     if (altered) {
       this.root.clear();
@@ -306,13 +326,13 @@ export class Vehicle {
       const pockets = pieces.find(p=>p.id===31)?.joints;
       if (left && pockets) for (const j of pockets) j.pose=left.pose;
       this.mounted = pieces;
-      const base=pieces.find(p=>p.id===5);
       this.controls=base.group.controls;
       this.stopLamp=base.materials.find(m=>m.name==='Tail LED');
       this.root.add(...pieces.map(p => p.group));
       this.contact=pieces.find(p=>p.id===state.tyres).contact;
       this.root.position.y=this.contact.floor;
     }
+    fitPhone(base,state.phone);
     this.lights=state.light;
     this.controls?.light(1-state.light);
     for (const p of pieces) {

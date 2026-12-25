@@ -321,8 +321,8 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   .views { gap:2px }
   .views canvas { width:min(11.45vw,76px); height:min(9.6vw,52px) }
   .all-views canvas { width:min(calc(12vw - 6px),76px) }
-  .in-brake canvas { width:min(calc(19vw - 29px),76px) }
   .in-cockpit canvas { width:min(calc(23vw - 33px),76px) }
+  .in-brake canvas,.in-cockpit:has([data-view=phone]) canvas { width:min(calc(19vw - 29px),76px) }
   .views [data-act] { min-width:clamp(35px,10.6vw,48px); align-self:stretch }
   .views button { font-size:clamp(9px,2.4vw,11px); height:auto; padding:4px 2px 7px; white-space:nowrap;letter-spacing:-.04em }
   #drawer { top:auto; bottom:0; left:0; right:0; width:100%; max-height:49dvh; border-radius:24px 24px 0 0; animation:appear .23s ease; padding-bottom:env(safe-area-inset-bottom) }
@@ -444,6 +444,11 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   .zone-options { --cols:3 }
   .palette.full { grid-template-columns:repeat(5,1fr) }
 }
+@media(max-height:530px) and (orientation:landscape) {
+  body:not(.showcase,.immersive,.photo,[data-drawer]):has(#choices .views) #aperture {
+    inset:calc(var(--top) + 38px) 2vw calc(var(--foot) + 111px);
+  }
+}
 @media(prefers-reduced-motion:reduce) {
   *,*::before,*::after { transition-duration:0s !important; animation:none !important; scroll-behavior:auto !important }
 }
@@ -546,7 +551,6 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
 #ride-tray #ride-cameras button {justify-content:flex-start;padding:0 12px;font-size:13px;border-radius:17px}
 #ride-tray #ride-cameras button[aria-pressed=true] {color:#151815;background:#fff}
 #ride-cameras .glyph+.glyph {width:16px;margin-left:auto}
-#ride-cameras [data-lens=cockpit] {grid-column:1/-1}
 .ride-clean #ride-tray {padding:0;left:auto;right:var(--edge);transform:none;opacity:.5}
 .ride-clean #ride-tray > :not(#ride-clean) {display:none}
 .ride-clean #ride-tray:has(:focus-visible) {opacity:1}

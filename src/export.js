@@ -1,6 +1,9 @@
 import {Matrix4, Vector3, Matrix3} from 'three';
 import {language} from './language.js';
 import {microNormal} from './grain.js';
+import {display} from './detail/instruments.js';
+
+const accessories={Mirrors:'mirrors',Mount:'mount',Phone:'phone'};
 
 function serializeTexture(texture, kind) {
   const generated=typeof texture==='string',png=kind.endsWith('.png');
@@ -93,12 +96,23 @@ export async function snapshot(vehicle, state) {
       const micro=!mat.map && !mat.normalMap && !mat.roughnessMap &&
         ({rubber:'rubber',cloth:'cloth',powder:'satin',hub:'satin',plastic:'satin'})[kind];
       const lamp=mat.userData.lamp;
+      const artwork=image(mat.map,mat.userData.coverage || mat.userData.artwork);
+      let lightMaps;
+      if(mat.name==='LCD') {
+        // Both light settings in Quick Look need the matching tell-tale.
+        // Draw the other setting offscreen so the live dash never flickers.
+        const other=display(1-state.light);
+        const alternate=image(other.map,true);
+        other.map.dispose();
+        other.dispose();
+        lightMaps=state.light?[alternate,artwork]:[artwork,alternate];
+      }
       materials.push({
         lamp: lamp ? mat.emissive.clone().multiplyScalar(lamp).toArray() : null,
         windshield:mat.name==='PLEXI_TRANSPARENT',
         color:mat.color.toArray(), emission:mat.emissive.clone().multiplyScalar(mat.emissiveIntensity).toArray(),
         rough:mat.roughness, metal:mat.metalness, alpha:mat.opacity, zone:mat.userData.zone,
-        thread:mat.name==='Seat thread',shade:mat.userData.shade ?? 1, image:image(mat.map,mat.userData.coverage || mat.userData.artwork),
+        thread:mat.name==='Seat thread',shade:mat.userData.shade ?? 1, image:artwork,lightMaps,
         backlit:!!mat.emissiveMap&&!lamp,surface:image(mat.roughnessMap),
         coverage:mat.userData.coverage,
         normal:image(mat.normalMap || micro,true),period:micro && (micro==='cloth'?.083:micro==='rubber'?.204:.148),
@@ -107,7 +121,7 @@ export async function snapshot(vehicle, state) {
     }
     const material=ids.get(mat);
     const geometry=meshData(mesh,matrix,mat.map || mat.roughnessMap || mat.normalMap,materials[material].period);
-    meshes.push({...geometry,material,pivot,part:mesh.userData.detail==='Mirrors'?'mirrors':mesh.userData.source});
+    meshes.push({...geometry,material,pivot,part:accessories[mesh.userData.detail]??mesh.userData.source});
   });
   return {locale:language, state, pivots, meshes, materials, images:await Promise.all([...images.values()].map(v=>v.request))};
 }

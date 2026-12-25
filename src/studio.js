@@ -6,6 +6,7 @@ import {
 import { Vehicle } from './vehicle.js';
 import {views,isCloseView,viewGroup} from './config.js';
 import {inspection} from './detail/steering.js';
+import {studioMirrors} from './detail/reflections.js';
 import { guideSegments } from './annotations.js';
 import { Ground } from './ground.js';
 import { Occlusion } from './occlusion.js';
@@ -163,6 +164,7 @@ export class Studio {
   async setConfig(state, immediate = false) {
     const [ready]=await Promise.all([this.vehicle.configure(state),this.lighting]);
     if (!ready) return false;
+    this.mirrors??=studioMirrors(this.vehicle.root.getObjectByName('Mirrors_mirror'));
     this.occlusion.setup(this.vehicle.root);
     this.config = state;
     const pose=this.detailKey?inspection(this.detailKey,state):state;
@@ -281,7 +283,7 @@ export class Studio {
     // The automatic studio framing would otherwise move both tyre contacts.
     const fit = this.photo ? Math.max(1.38/h,2.24/w)
       : Math.max(extentY/Math.max(a.height,1), extentX/Math.max(a.width,1));
-    const aspect=this.detailKey==='cockpit'?1.72:1.28;
+    const aspect=this.detailKey==='cockpit'?(h<=530&&w>h?2.36:1.72):1.28;
     const close=s.span/Math.max(1,Math.min(a.width*.9,a.height*aspect));
     const detail=this.photo?0:s.detail;
     const dist = (MathUtils.lerp(fit,close,detail)*h) / (2*Math.tan(radians(camera.fov*.5)));
@@ -341,9 +343,14 @@ export class Studio {
     const changed = this.tick(time);
     this.fit();
     this.ground.reflect(this.renderer,this.scene,this.camera,!this.photo);
-    this.occlusion.draw(this.renderer,this.scene,this.camera);
+    this.drawStudio();
     this.onframe?.(this.current,changed);
     if (changed) this.request();
+  }
+  drawStudio() {
+    this.mirrors?.refresh(this);
+    try {this.occlusion.draw(this.renderer,this.scene,this.camera);}
+    finally {this.mirrors?.finish();}
   }
   project(point) {
     const p = point.clone().project(this.camera);
@@ -359,6 +366,7 @@ export class Studio {
       if (!object.visible || object.material.name === 'PLEXI_TRANSPARENT') continue;
       const {detail,action}=object.userData;
       if(!this.photo&&!this.immersive&&(!this.detailKey||isCloseView(this.detailKey))) {
+        if(detail==='Mount'||detail==='Phone')return this.detailKey==='phone'?'cockpit':'phone';
         const bars=detail==='Handlebar'||detail==='Mirrors'||detail==='Instrument'||
           (object.userData.motion==='bar'&&object.userData.source===5&&point.y>.92);
         if(bars) {

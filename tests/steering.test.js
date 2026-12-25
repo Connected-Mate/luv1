@@ -42,7 +42,7 @@ test('Les gros plans suivent le braquage sans déplacer la vue du pilote ou la s
     assert.deepEqual(decode(encode(c)),c);
     const a=inspection(name,defaults),b=inspection(name,c);
     const centre=v=>new Vector3(v.fx,v.fy,v.fz);
-    const follows=['brake','headlight','controls-left','controls-right','display'].includes(name);
+    const follows=['brake','headlight','controls-left','controls-right','display','phone'].includes(name);
     assert.equal(centre(a).distanceTo(centre(b))>.002,follows,name);
     assert.ok([b.fx,b.fy,b.fz,b.span,b.az,b.el].every(Number.isFinite));
     assert.deepEqual([b.left,b.right,b.lid,b.steer],[0,0,0,13]);

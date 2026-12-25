@@ -13,9 +13,10 @@ export function rideLink(url,{director,speed,time,playing}) {
   q.set('mode','ride');
   if(director.mode!=='film')q.set('lens',director.mode);
   if(director.mode==='orbit') {
-    const {az,el,zoom,x,y,rider}=director.current;
+    const {az,el,zoom,x,y,rider,dial}=director.current;
     const pose=[az,el,zoom,x,y];
     if(rider)pose.push(rider);
+    if(dial)pose.push(dial);
     q.set('pose',pose.map(n=>Number(n.toFixed(5))).join(','));
   }
   q.set('at',String(Number((time%10800).toFixed(3))));
@@ -35,10 +36,10 @@ export function restoreRide(url,ride) {
   d.tick(ride.time,0);
   if(lens!=='orbit')return;
   const values=(q.get('pose')||'').split(',').map(Number);
-  if((values.length!==5 && values.length!==6) || !values.every(Number.isFinite))return;
-  const [az,el,zoom,x,y,fraction=0]=values;
-  const rider=clamp(fraction);
+  if(values.length<5 || values.length>7 || !values.every(Number.isFinite))return;
+  const [az,el,zoom,x,y,fraction=0,detail=0]=values;
+  const rider=clamp(fraction),dial=clamp(detail,0,rider);
   d.mode='orbit';
   d.current={az:az%TAU,el:clamp(el,-.025,1.44),zoom:clamp(zoom,.82,3.8),
-    x:clamp(x,-.1-.275*rider,.78),y:clamp(y,.32,.65+.61*rider),rider};
+    x:clamp(x,-.1-.275*rider-.08*dial,.78),y:clamp(y,.32,.65+.61*rider),rider,dial};
 }

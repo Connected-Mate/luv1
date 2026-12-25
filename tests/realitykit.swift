@@ -1,4 +1,4 @@
-// Verification of a default LUV1 export (French or English) on macOS 15+.
+// Closed standard LUV1 with or without the phone kit (French or English).
 // Run with swift tests/realitykit.swift /path/to/ANY-LUV1.usdz
 import Foundation
 import RealityKit
@@ -22,6 +22,22 @@ func checkDefaultFile(_ url: URL) async throws {
     let english = sets["Left_door"] != nil
     let mirrors = english ? "Mirrors" : "Retroviseurs"
     let off = english ? "Off" : "Sans"
+    let phoneSet = english ? "Phone_mount" : "Support_telephone"
+    if let options = sets[phoneSet]?.configurations {
+        let mount = english ? "Mount" : "Support"
+        let phone = english ? "Phone" : "Telephone"
+        guard options[off] != nil, options[mount] != nil else { throw Failure.missingChoice(phoneSet) }
+        func models(_ entity: Entity) -> Int {
+            let current = entity.components[ModelComponent.self] == nil ? 0 : 1
+            return entity.children.reduce(current) { $0 + models($1) }
+        }
+        let removed = try await Entity(from: catalog, configurations: [phoneSet: off])
+        let mounted = try await Entity(from: catalog, configurations: [phoneSet: mount])
+        guard models(removed) < models(mounted) else { throw Failure.wrongGeometry(mount) }
+        if options[phone] != nil {
+            guard models(mounted) < models(original) else { throw Failure.wrongGeometry(phone) }
+        }
+    }
     guard sets[mirrors]?.configurations[off] != nil else { throw Failure.missingChoice(mirrors) }
     let bare = try await Entity(from: catalog, configurations: [mirrors: off])
     let narrow = bare.visualBounds(relativeTo: nil).extents

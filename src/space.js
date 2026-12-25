@@ -209,7 +209,7 @@ export class Space {
       grad.addColorStop(0,'#e6e5e2');grad.addColorStop(1,'#f8f8f6');
       g.fillStyle=grad; g.fillRect(0,0,w,h);
     }
-    s.occlusion.draw(s.renderer,s.scene,s.camera); g.drawImage(s.canvas,0,0);
+    s.drawStudio(); g.drawImage(s.canvas,0,0);
     const blob=await new Promise(r=>output.toBlob(r,'image/png'));
     if (blob) saveAs(blob,image?t('LUV1-chez-moi.png','LUV1-at-home.png'):'LUV1.png');
     else this.ui.note(t('Impossible d’enregistrer cette vue.','Could not save this view.'));

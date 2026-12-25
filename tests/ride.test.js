@@ -78,6 +78,27 @@ test('Au guidon le LCD suit la distance des pneus et la vue libre reste partagea
   for(const k of Object.keys(d.current))near(target.director.current[k],d.current[k],1e-5);
 });
 
+test('La caméra suit le compteur, y compris après un zoom ou le partage de la vue libre',()=>{
+  const d=new Director();
+  d.switchTo('cockpit',true);d.tick(7,0);
+  assert.equal(d.current.dial,0);
+  d.switchTo('display');
+  let level=0;
+  for(let i=0;i<60;i++){
+    const shot=d.tick(7+i/60,1/60);
+    assert.ok(shot.dial>=level&&shot.dial<=shot.rider);
+    level=shot.dial;
+  }
+  assert.equal(d.current.dial,1);
+  for(const zoom of [1.15,.84,.83]){
+    d.drag(.035,.01,zoom);
+    const target={director:new Director()};
+    const link=rideLink(new URL('https://example.org/'),{director:d,speed:1,time:8,playing:true});
+    restoreRide(new URL(link),target);
+    for(const k of Object.keys(d.current))near(target.director.current[k],d.current[k],1e-5);
+  }
+});
+
 test('La caméra fait le tour en trente secondes et cadre la roue dans une flaque',()=>{
   const d=new Director();
   let prev=d.tick(0,0),sweep=0;

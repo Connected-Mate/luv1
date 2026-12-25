@@ -19,7 +19,7 @@ export function markJoints(studio, buttons, enabled) {
     }
     const point = cockpit?new Vector3(-.627,1.13,z>=0?.222:-.222):
       key==='lid' ? new Vector3(-.406,.968, .107*z) : new Vector3(-.395,.65,key==='left'?.215:-.215);
-    if(cockpit)vehicle.joints.find(j=>j.key==='steer').node.children[0].localToWorld(point);
+    if(cockpit)vehicle.joints.find(j=>j.key==='steer').neutral.localToWorld(point);
     else vehicle.root.localToWorld(point);
     const {x,y} = studio.project(point);
     if (y<70 || x<10 || x>studio.w-10 || y>studio.h-132 ||

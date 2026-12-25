@@ -5,7 +5,7 @@ import {
 import {FRONT,REAR,TAU,random,mix} from './track.js';
 import {sunlight} from './world.js';
 import {projection} from './projection.js';
-import {display,updateDisplay} from '../detail/instruments.js';
+import {display,updateDisplay,screenFinish} from '../detail/instruments.js';
 
 import {forkAxis} from '../detail/steering.js';
 
@@ -135,7 +135,8 @@ export function runningGear(studio,world) {
     // moving readout back into a studio screenshot or Quick Look export.
     const mat=source.name==='LCD'?(instrument=display(studio.config.light)):source.clone();
     const pose=mesh.matrixWorld.clone();
-    if(mat!==instrument && source.name!=='Rear glass')clay(mat,source,pose,world,spins);
+    if(source.name==='Phone display')screenFinish(mat);
+    else if(mat!==instrument && source.name!=='Rear glass')clay(mat,source,pose,world,spins);
     matList.push(mat);
     const copy=new Mesh(mesh.geometry,mat);
     copy.name=mesh.name;

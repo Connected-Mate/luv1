@@ -28,6 +28,8 @@ class Ride {
     this.camera=new PerspectiveCamera(28,1,.04,85);
     this.sky=skyDome(world.uniforms);
     this.bike=runningGear(studio,world);
+    this.lcd=this.bike.root.getObjectByName('Instrument_lcd');
+    this.dialPoint=new Vector3();
     this.rearView=rearView(this.bike);
     this.terrain=terrain(world.uniforms);
     this.forest=grove(world);
@@ -63,10 +65,24 @@ class Ride {
     renderer.setDrawingBufferSize(w,h,ratio);
     this.camera.aspect=w/h;
   }
+  displayPosition(){
+    const m=this.lcd;
+    return m.localToWorld(m.geometry.boundingBox.getCenter(this.dialPoint));
+  }
+  hitsDisplay(x,y){
+    const {mode,from}=this.director;
+    if(!this.lcd || from || (mode!=='display'&&mode!=='cockpit'))return false;
+    const p=this.displayPosition(),distance=p.distanceTo(this.camera.position);
+    p.project(this.camera);
+    const rect=this.studio.canvas.getBoundingClientRect();
+    const unit=rect.height/(2*distance*Math.tan(this.camera.fov*Math.PI/360));
+    const dx=x-rect.x-(1+p.x)*rect.width/2,dy=y-rect.y-(1-p.y)*rect.height/2;
+    return Math.abs(dx)<Math.max(23,.031*unit)&&Math.abs(dy)<Math.max(23,.041*unit);
+  }
   frameCamera(pose,dt){
     const c=this.camera,w=this.w,h=this.h;
     const shot=this.director.tick(this.time,dt);
-    const r=shot.rider;
+    const r=shot.rider,dial=shot.dial;
     const az=shot.az+pose.yaw+r*pose.steer*.35,el=shot.el+r*pose.pitch*.3;
     const extra=this.tall?clamp(2-shot.zoom):0;
     // On a phone prioritise the instrument and both switch blocks. Keep
@@ -84,15 +100,19 @@ class Ride {
     const margin=(this.luggage?.13:0)+.085*smooth(1,1.12,shot.zoom)*wide;
     const range=Math.max((across+.07*extra+margin)*h/w,2.05+.28*extra+.92*rise+.31*compact+.16*along);
     const field=Math.max(2.04*shoulder,2*(1.122-.346*portrait)*h/w);
-    c.fov=2*Math.atan(mix(range,field,r)/(2*dist*shot.zoom))*180/Math.PI;
+    const framing=mix(range,field,r)*mix(1,.33+.115*portrait,dial);
+    c.fov=2*Math.atan(framing/(2*dist*shot.zoom))*180/Math.PI;
     const low=.113*along+compact*(.034+.032*wide);
     const p=this.look.set(shot.x,shot.y+extra*.11+pose.heave*.55-low+.058*r*portrait,r*pose.lean*.94);
     p.applyAxisAngle(UP,pose.yaw);
+    // Keep the focus on the physical LCD through compression, lean and
+    // steering. Its speed and tell-tales are part of the 3D instrument.
+    if(dial&&this.lcd)p.lerp(this.displayPosition(),dial);
     c.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(dist).add(p);
     c.lookAt(p);
     if(r)c.rotateZ(-.32*r*pose.lean);
     // At riding distance keep the path in focus as well as the bars.
-    this.optics.uniforms.aperture.value=mix(.0115,.00175,r);
+    this.optics.uniforms.aperture.value=mix(.0115,.00175,r)+.0065*dial;
     c.updateProjectionMatrix();c.updateMatrixWorld();
   }
   render(timestamp) {
@@ -139,7 +159,8 @@ class Ride {
     u.wetness.value.set(pose.wetFront,pose.wetRear);
     this.bike.move(pose,d);
     this.frameCamera(pose,dt);
-    this.rearView?.render(this,pose,this.director.current.rider);
+    const {rider,dial}=this.director.current;
+    this.rearView?.render(this,pose,rider-dial);
     this.forest.cull(this.camera);
     this.foley.update(this);
     renderer.toneMappingExposure=1.1;

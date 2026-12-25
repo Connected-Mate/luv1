@@ -95,6 +95,7 @@ test('Modèle, réglages, lien et export avec ses variantes',async t=>{
   assert.equal(selected.Trappe,'Ouverte');
   assert.equal(selected.Guidon,'Centre');
   assert.equal(selected.Panneaux,'Sur_mesure');
+  assert.ok(!('Support_telephone' in selected));
 });
 
 test('Le guidon, les deux commodos et le compteur restent accessibles sur téléphone',async t=>{
@@ -119,6 +120,12 @@ test('Le guidon, les deux commodos et le compteur restent accessibles sur télé
   await page.waitForSelector('#ride-play');
   assert.match(await page.locator('#ride-shot').innerText(),/Cockpit/);
   assert.equal(new URL(page.url()).searchParams.get('lens'),'cockpit');
+  await click('#ride-shot');await click('[data-lens=display]');
+  assert.match(await page.locator('#ride-shot').innerText(),/Display/);
+  // The actual LCD sits at the optical centre of this tracking shot.
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  await page.touchscreen.tap(195,422);
+  await page.waitForSelector('#ride-shot[aria-label="Camera · Cockpit"]');
   await click('#ride-shot');await click('[data-lens=side]');
   await click('#ride-shot');await click('[data-lens=cockpit]');
   await click('#ride-exit');
@@ -130,6 +137,56 @@ test('Le guidon, les deux commodos et le compteur restent accessibles sur télé
   assert.equal(state().mirrors,0);
   await page.reload();await ready();
   assert.deepEqual(state(),{...base,mirrors:0});
+});
+
+test('Le support amovible, le téléphone et le témoin des feux suivent le lien et le fichier Apple',async t=>{
+  const {page,click,state,ready}=await visit(t,true);
+  const base=state();
+  await click('[data-act=cockpit]');
+  assert.equal(await page.locator('[data-view=phone]').count(),0);
+  await click('[data-tab=gear]');
+  await click('[data-group="1"] summary');
+  for(const n of [1,2]){
+    await click(`[data-key=phone][data-value="${n}"]`);
+    assert.deepEqual(state(),{...base,phone:n});
+  }
+  await click('#drawer .close');
+  await click('[data-view=cockpit]');
+  await click('[data-view=phone]');
+  assert.equal(new URL(page.url()).searchParams.get('view'),'phone');
+  await page.reload();await ready();
+  assert.equal(await page.locator('[data-view=phone]').getAttribute('aria-pressed'),'true');
+  await click('[data-lang=en]');
+  assert.equal(await page.locator('[data-view=phone]').innerText(),'Phone');
+  await click('[data-view=display]');
+  await click('[data-act=light]');
+  await click('#place-button');
+  const file=readZip(await download(page,'#download a'));
+  const root=readUSDC(file.get('LUV1.usdc')).getPrimAtPath('/LUV1');
+  const mount=root.variantSets.get('Phone_mount');
+  assert.equal(root.metadata.variants.Phone_mount,'Phone');
+  assert.deepEqual([...mount.keys()].sort(),['Mount','Off','Phone']);
+  const hidden=level=>[...mount.get(level).children.values()].flatMap(parent=>{
+    assert.match(parent.name,/^Pivot_/);
+    return [...parent.children.values()].filter(m=>m.metadata.active===false);
+  });
+  assert.ok(hidden('Off').length>hidden('Mount').length);
+  assert.ok(hidden('Mount').length>0);
+  assert.equal(hidden('Phone').length,0);
+  const screen=level=>{
+    const looks=root.variantSets.get('Lights').get(level).getChild('Matieres');
+    const lcd=[...looks.children.values()].find(m=>m.getChild('Texture'));
+    const path=lcd.getChild('Texture').properties.get('inputs:file').default.path;
+    assert.ok(path.endsWith('.png')&&file.has(path));
+    return file.get(path);
+  };
+  assert.notDeepEqual(screen('Off'),screen('On'));
+  await click('dialog .close');
+  await page.goto(new URL('?lang=en&view=phone#v1.z1',url).href);await ready();
+  assert.equal(await page.locator('[data-view=phone]').innerText(),'Mount');
+  await page.goto(new URL('?lang=en&view=phone',url).href);await ready();
+  await page.waitForSelector('[data-view=cockpit][aria-pressed=true]');
+  assert.deepEqual(state(),base);
 });
 
 test('Braquage, optiques et points de vue partagés sur la version Cross',async t=>{

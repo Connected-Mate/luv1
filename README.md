@@ -10,7 +10,11 @@ Touchez le guidon de la moto ou ouvrez **Vues → Guidon**. Passez du [guidon co
 
 Lancez **Balade** depuis l’un de ces cadrages pour [voir le chemin au guidon](https://connected-mate.github.io/luv1/?lang=fr&mode=ride&lens=cockpit#v1.h7.ia). La vitesse affichée suit la distance parcourue par les pneus. Le ralenti conserve cette vitesse simulée. Les rétroviseurs reflètent en direct le chemin derrière la moto. On peut les retirer dans **Équipement → Avant et roues** et dans le fichier Apple.
 
+En balade, touchez l’écran du guidon pour [lire le compteur en roulant](https://connected-mate.github.io/luv1/?lang=fr&mode=ride&lens=display#v1.h7.ia). Touchez-le à nouveau pour relever les yeux. Le menu des caméras propose les mêmes vues.
+
 Faites glisser une poignée pour tourner le guidon. Le curseur et son icône permettent d’ajuster le braquage et de le recentrer. La fourche, la roue et le phare suivent. Les deux pneus restent en contact avec le sol. Le réglage se retrouve dans **Équipement → Avant et roues**, dans le lien et dans le menu **Guidon** du fichier Apple. La balade utilise son propre braquage, puis le studio rétablit le vôtre.
+
+Dans **Équipement → Avant et roues**, choisissez le [support seul](https://connected-mate.github.io/luv1/?lang=fr&view=phone#v1.z1) ou le [support avec téléphone](https://connected-mate.github.io/luv1/?lang=fr&view=phone#v1.z2). Touchez le support pour l’examiner. Si vous exportez la version équipée, vous pouvez retirer le téléphone et son support séparément dans le menu Apple. Le réglage **Feux** agit également sur le voyant du compteur.
 
 Dans le gros plan de chaque commodo, maintenez le levier pour le serrer. Le basculeur noir à gauche commande les feux et le témoin du compteur. Le bouton rouge à droite lance la balade. Ces interactions illustrent le fonctionnement du site. La course des leviers et l’angle de braquage sont simulés.
 
@@ -46,6 +50,8 @@ La conduite sans pilote est une mise en scène 3D. Elle ne représente aucune fo
 
 Tap the handlebars or open **Views → Cockpit**. Inspect the [handlebars](https://connected-mate.github.io/luv1/?lang=en&view=cockpit), [LCD](https://connected-mate.github.io/luv1/?lang=en&view=display) or either switch cluster. Select **Ride** from there for a [rider’s view](https://connected-mate.github.io/luv1/?lang=en&mode=ride&lens=cockpit#v1.h7.ia) with live rear views. The reconstructed LCD shows simulated speed and an illustrative battery level.
 
+Tap the LCD during the ride to [see the speed up close](https://connected-mate.github.io/luv1/?lang=en&mode=ride&lens=display#v1.h7.ia). Tap again to see the trail. In the studio, open **Equipment → Front end and wheels** to fit an [empty mount](https://connected-mate.github.io/luv1/?lang=en&view=phone#v1.z1) or [a phone](https://connected-mate.github.io/luv1/?lang=en&view=phone#v1.z2). The Apple viewer lets you remove the fitted accessories and toggle the light indicator on the LCD.
+
 Drag a grip to steer, or use the slider beneath the cockpit views. Tap the handlebar icon to centre the wheel. The steering angle carries over to the Apple file. In either control close-up, hold the brake lever to squeeze it. The left rocker toggles the lights and the red button on the right starts the ride. Tap a wheel or open **Views → Details** to inspect the brakes, motor, suspension and lights.
 
 Drag to rotate, pinch or scroll to zoom. Select the multicolour swatch, choose a part and tap the magnifier to inspect its finish. The temporary inspection pose does not alter the saved configuration. Use **Openings** to position each door and the hatch. The ruler shows the dimensions of your build.
@@ -59,6 +65,8 @@ Choose **View in AR** on a compatible phone. In Safari, use **Place at full size
 [ANY Mobility](https://www.rideany.com/fr/join-community) présente le [LUV1 et ses options](https://www.rideany.com/fr/configurator). Les maillages, textures et marques restent hébergés par ANY. Le navigateur charge les ressources utiles depuis son CDN public, référencées dans [src/sources.js](src/sources.js). Leur disponibilité dépend du constructeur. Aucun modèle de moto n’est inclus dans le dépôt.
 
 Les géométries sont conservées en mètres avec les pivots et pistes de rotation fournis. Le mouvement de la trappe ajourée, sans piste propre, reprend la course de la trappe pleine sur son pivot. Les poches suivent l’angle de la porte. L’éclairage, les matériaux et les teintes libres sont des choix de visualisation. Les combinaisons proposées ne garantissent pas la disponibilité commerciale.
+
+La plage de braquage du studio est limitée à 15° de chaque côté pour préserver les 55° d’ouverture de la trappe sur les deux selles. Ces angles décrivent la maquette. La forme du bras déporté et l’affichage du téléphone sont des interprétations visuelles. Aucun appairage n’est nécessaire. Dans le studio, chaque rétroviseur montre la selle et la bagagerie depuis sa propre position. Dans le fichier Apple, le verre utilise les reflets fournis par la visionneuse.
 
 Le guidon central et sa potence viennent de la maquette ANY. Les [pièces détaillées](src/detail/) remplacent les commandes simplifiées. La [vue du conducteur](https://www.datocms-assets.com/196652/1776068846-cha04930.jpg), le [détail des commandes](https://www.datocms-assets.com/196652/1775747384-cha03855.jpg) et la [vue de face](https://www.datocms-assets.com/196652/1775744605-cha04821.jpg) ont servi de références. L’écran LCD, les symboles et les cotes des pièces ajoutées sont reconstitués. La charge illustrée de 64 % ne provient d’aucune batterie connectée. Le fichier USDZ montre la moto à l’arrêt. Les coutures suivent la géométrie de la selle et de la trappe.
 
@@ -86,7 +94,7 @@ npm run serve
 
 Le serveur de développement écoute sur [127.0.0.1:8021](http://127.0.0.1:8021). Les tests navigateur lancent leur propre serveur éphémère. On peut aussi vérifier un déploiement avec `STUDIO_URL=https://connected-mate.github.io/luv1/ npm run test:browser`. Le scénario WebXR utilise un plan virtuel pour vérifier l’interface et la conservation des réglages. La précision du suivi physique nécessite un appareil réel.
 
-Sur macOS 15 ou ultérieur avec le SDK Apple, télécharger l’USDZ de la version standard fermée en français ou en anglais et lancer `swift tests/realitykit.swift /chemin/vers/ANY-LUV1.usdz`. Ce test charge le catalogue natif de RealityKit et vérifie l’échelle de départ, les ouvertures, le braquage et le retrait des rétroviseurs et du pare-brise.
+Sur macOS 15 ou ultérieur avec le SDK Apple, télécharger l’USDZ de la version standard fermée en français ou en anglais et lancer `swift tests/realitykit.swift /chemin/vers/ANY-LUV1.usdz`. Ce test charge le catalogue natif de RealityKit et vérifie l’échelle de départ, les ouvertures, le braquage et le retrait des rétroviseurs et du pare-brise. Sur un export équipé du téléphone, il vérifie aussi le retrait du téléphone seul puis celui de son support.
 
 Le site statique est compilé depuis `src/` dans `docs/`. GitHub Pages publie ce dossier sur la branche `main`. Le rendu WebGL s’arrête au repos. La création USDZ utilise un worker chargé à la demande. Le décor est chargé à l’ouverture de la balade. Les trois MP3 sont demandés uniquement après activation du haut-parleur et la sortie libère le contexte audio. Les [licences des bibliothèques et de la police](docs/licenses.txt) sont livrées avec le site.
 

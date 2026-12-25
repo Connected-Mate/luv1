@@ -2,6 +2,7 @@
 const paths={
   mirrors:'M6 5H3a2 2 0 0 0-2 2v1a2 2 0 0 0 2 2h3a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2Zm12 0h3a2 2 0 0 1 2 2v1a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM6 10l3 5.5V19m9-9-3 5.5V19m-9 0h12',
   cockpit:'M2 9h4l3.2 6.4h5.6L18 9h4M4 9 2.8 6.5m17.2 2.5 1.2-2.5M10 5h4v6h-4zM8 19h8',
+  gauge:'M4.6 18a9 9 0 1 1 14.8 0H4.6ZM12 6v2M6.7 8.5 8 9.8m8.6-1.6-4 5.2M13.2 14a1.2 1.2 0 1 1-2.4 0 1.2 1.2 0 1 1 2.4 0Z',
   meter:'M4.6 18a9 9 0 1 1 14.8 0Zm7.4-5 4-5M9 15h6M5.5 12h1m11 0h1M12 5.5v1',
   ride:'m2 18 7.3-12 4.1 6.7L16.3 8 22 18m-20 0h8m10 0h2M9.3 6l1-2m-3 17c10.2-.5 11.6-2.9 6.2-4.1-3-.7-1.6-1.6-.1-2.3',
   back:'M20 12H4M10 5.5 3.5 12l6.5 6.5',
@@ -44,6 +45,8 @@ const paths={
   cargo:'M3 8h18v12H3zm5 0V6a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v2M7 8v12M17 8v12',
   rack:'M2 7h20M6 7l4 10h4l4-10M4 11h16',
   shield:'M4 6q8-5 16 0l-3 12q-5 2-10 0ZM10 7.5 8 10m6-3-5 6',
+  phoneMount:'M7 3h10v10H7ZM5 20h14M9 20l2-7m4 7-2-7M10 8a2 2 0 1 1 4 0 2 2 0 1 1-4 0Z',
+  phone:'M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2Zm3 3h2m-3 13h4',
   tray:'M3 7h18l-2 10H5L3 7Zm6 0v5m6-5v5M4 12h16',
   base:'m2 12 10-5 10 5-10 5Zm1 3 9 4.5 9-4.5',
   bag:'M4.5 9h15l1 11h-17l1-11ZM8 10V7a4 4 0 1 1 8 0v3',
@@ -84,4 +87,5 @@ export const partIcons={
   tyres:['wheel','tread'],shield:['none','short','tall'],top:['none','tray','adjust'],
   cargo:['none','pockets','carrier','crate','hooks','bag','weave'],
   extra:['none','rain','cases','bag','box'],
+  phone:['none','phoneMount','phone'],
 };

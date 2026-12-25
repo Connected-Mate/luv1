@@ -37,7 +37,7 @@ const english={
   Plateau_superieur:'Upper_tray',Plancher:'Floor',Etagere:'Shelf',Contenu_du_coffre:'Storage_contents',
   Accessoire:'Accessory',Poignee_passager:'Grab_handle',Porte_bagages:'Rear_rack',Supports_lateraux:'Side_racks',
   Feux:'Lights',Marche:'On',Arret:'Off',Fume:'Smoked',Clair:'Clear',Sans:'Off',Avec:'On',
-  Retroviseurs:'Mirrors',
+  Retroviseurs:'Mirrors',Support_telephone:'Phone_mount',Support:'Mount',Telephone:'Phone',
   Guidon:'Handlebars',Gauche:'Left',Centre:'Straight',Droite:'Right',Reglage:'Custom',
   Sur_mesure:'Custom',Fermee:'Closed',Mi_ouverte:'Half_open',Ouverte:'Open',
 };
@@ -129,7 +129,12 @@ function writeMaterial(root, library, state, m, index) {
   }
   if (m.image || m.surface) {
     const t=shader(mat,'Texture','UsdUVTexture');
-    attr(t,'inputs:file','asset',new AssetPath(m.image || m.surface));
+    if(m.lightMaps){
+      for(const [on,file] of m.lightMaps.entries()){
+        const v=variant(root,'Feux',on?'Marche':'Arret',state.light===on);
+        attr(over(over(over(v,'Matieres'),id),'Texture'),'inputs:file','asset',new AssetPath(file));
+      }
+    } else attr(t,'inputs:file','asset',new AssetPath(m.image || m.surface));
     attr(t,'inputs:sourceColorSpace','token',m.image?'sRGB':'raw');
     attr(t,'inputs:wrapS','token','repeat'); attr(t,'inputs:wrapT','token','repeat');
     link(t,'inputs:st','float2',path+'/UV.outputs:result');
@@ -220,6 +225,14 @@ export function buildUSDZ({state,pivots,materials,meshes,images,locale='fr'}) {
   meshes.forEach((m,i)=>{
     const parent=m.pivot===-1?chassis:hinges[m.pivot];
     writeMesh(parent,m,i);
+    if(m.part==='mount'||m.part==='phone'){
+      const levels=['Sans','Support','Telephone'].slice(0,state.phone+1);
+      for(const [level,name] of levels.entries()){
+        const v=variant(root,'Support_telephone',name,level===state.phone);
+        if(level<(m.part==='phone'?2:1))over(over(v,parent.name),'Piece_'+i).metadata.active=false;
+      }
+      return;
+    }
     const set=mountedAccessory(m.part,state);
     if (!set) return;
     if (set!=='Pare_brise') variant(root,set,'Avec',true);

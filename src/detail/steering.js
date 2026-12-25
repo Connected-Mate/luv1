@@ -17,7 +17,7 @@ const rotation=value=>new Quaternion().setFromAxisAngle(forkAxis,steeringDegrees
 // The wide rider's view remains fixed, so the turn itself is visible.
 export function inspection(zone,state){
   const pose=detailView(zone,state);
-  if(state.steer===50||!['brake','headlight','controls-left','controls-right','display'].includes(zone))return pose;
+  if(state.steer===50||!['brake','headlight','controls-left','controls-right','display','phone'].includes(zone))return pose;
   const rad=Math.PI/180,angle=steeringDegrees(state.steer)*rad;
   const centre=head.clone().add(new Vector3(.3505,state.tyres===10?-.00291:.001125,0));
   const target=new Vector3(pose.fx,pose.fy,pose.fz).sub(centre).applyAxisAngle(forkAxis,angle).add(centre);
@@ -115,7 +115,7 @@ export function linkSteering(group,id){
       }
     }
   }
-  return {node:pivot,key:'steer',pose:t=>rotation(100*t)};
+  return {node:pivot,neutral:offset,key:'steer',pose:t=>rotation(100*t)};
 }
 
 // The two tyre meshes do not have exactly the same rolling radius. Set the
