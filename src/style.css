@@ -159,12 +159,26 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; background:var(--
 .small-action { font-size:13px; padding:0 18px; height:38px; border:1px solid #30302b40 }
 .views { gap:8px }
 .views button { display:grid; justify-items:center; font-size:12px; height:84px; border-radius:12px; padding:4px 3px 9px; gap:3px }
-.views button[aria-pressed=true] { background:#ffffff7d; box-shadow:0 0 0 1px #2224 }
-.views canvas { display:block; width:88px; height:54px; object-fit:contain; border-radius:8px }
-.in-cockpit button { align-items:center; min-width:54px }
-.in-cockpit .glyph { margin:auto 8px; width:21px; height:21px }
-.in-cockpit button[data-act] { grid-template-rows:1fr auto }
-.in-cockpit button[aria-pressed=true] { background:white; box-shadow:inset 0 0 0 1px #2227 }
+.views [data-act] { min-width:48px; align-items:center; grid-template-rows:1fr auto }
+.views [data-act=light][aria-pressed=true] { color:#fff; background:#202120; box-shadow:none }
+.views [data-act=light][aria-pressed=true] .glyph { color:#a5edd5 }
+.views canvas { display:block; width:min(88px,10.4vw); height:54px; object-fit:contain; border-radius:8px }
+.views [data-act] .glyph { width:21px; height:21px }
+.views [data-view][aria-pressed=true] { background:white; box-shadow:inset 0 0 0 1px #2227 }
+.steering { display:flex; align-items:center; width:100%; gap:9px; color:var(--ink) }
+#choices .steering { width:min(268px,78vw); margin-top:3px; align-self:center }
+.steering button { display:grid; place-items:center; min-width:36px; height:35px; border-radius:50% }
+.steering button .glyph { width:21px; height:21px; transform:rotate(var(--turn,0deg)) }
+.steering output { font-size:11px; font-variant-numeric:tabular-nums; min-width:38px; text-align:center; white-space:nowrap }
+.steering input[type=range] {
+  height:36px;
+  background:linear-gradient(to right,#1a1a1a24 var(--from),#232423 var(--from) var(--to),#1a1a1a24 var(--to)) no-repeat center / 100% 2px,
+    linear-gradient(#1a1a1a66,#1a1a1a66) no-repeat center / 1px 9px;
+}
+@media (max-height:510px) and (orientation:landscape) {
+  #choices .steering { width:150px; gap:2px }
+  #choices .in-cockpit:has(+.steering:not([hidden])) canvas { width:min(52px,7vw) }
+}
 #drawer, dialog { color:var(--ink); background:var(--paper); border:1px solid #1515100c; border-radius:26px; box-shadow:0 20px 70px #17171414, 0 3px 12px #17171405 }
 #drawer { position:absolute; top:calc(var(--top) + 75px); right:var(--edge); bottom:calc(var(--foot) + 10px); width:var(--panel); z-index:5; display:flex; flex-direction:column; overflow:hidden; height:fit-content; max-height:calc(100dvh - var(--top) - var(--foot) - 85px); animation:drawer .3s ease }
 @keyframes drawer { from { opacity:0;transform:translateX(12px) } }
@@ -174,7 +188,7 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; background:var(--
 #inspect .glyph { width:21px; height:21px }
 #inspect[aria-pressed=true] { background:var(--ink); color:#fff }
 .close-up :is(h1,.languages) { position:relative; isolation:isolate }
-.close-up :is(h1,.languages)::before {
+.close-up :where(h1,.languages)::before {
   content:""; position:absolute; inset:-10px -14px; z-index:-1; border-radius:50px;
   background:#fafaf9df; -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
 }
@@ -284,7 +298,7 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   .brand img,.brand b { width:48px }
   .brand::after { height:18px }
   .top-actions { gap:11px }
-  .close-up h1::before { inset:-10px -8px }
+  .close-up header h1::before { inset:-10px -8px }
   .languages button { width:34px; font-size:11px }
   .top-actions .primary { height:42px; gap:7px; padding:0 16px; font-size:13px }
   .top-actions .primary svg { width:19px; height:19px }
@@ -306,8 +320,10 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   .switches { row-gap:6px }
   .views { gap:2px }
   .views canvas { width:min(11.45vw,76px); height:min(9.6vw,52px) }
-  .in-cockpit canvas { width:min(15.7vw,76px) }
-  .in-cockpit button { min-width:43px }
+  .all-views canvas { width:min(calc(12vw - 6px),76px) }
+  .in-brake canvas { width:min(calc(19vw - 29px),76px) }
+  .in-cockpit canvas { width:min(calc(23vw - 33px),76px) }
+  .views [data-act] { min-width:clamp(35px,10.6vw,48px); align-self:stretch }
   .views button { font-size:clamp(9px,2.4vw,11px); height:auto; padding:4px 2px 7px; white-space:nowrap;letter-spacing:-.04em }
   #drawer { top:auto; bottom:0; left:0; right:0; width:100%; max-height:49dvh; border-radius:24px 24px 0 0; animation:appear .23s ease; padding-bottom:env(safe-area-inset-bottom) }
   .drawer-header { padding:20px 24px 16px }
@@ -351,6 +367,12 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   nav button[aria-pressed=true] { padding:0 14px; gap:7px }
   dialog { padding:24px }
   dialog h2 { font-size:21px }
+}
+@media(max-width:350px) {
+  h1 { font-size:17px }
+  .brand { margin-right:7px; padding-right:7px }
+  .brand img,.brand b { width:36px }
+  #place-button { padding:0 10px; font-size:11px }
 }
 @media(max-height:700px) and (min-width:761px) {
   :root { --top:20px; --foot:18px }
@@ -397,6 +419,7 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   .small-action { padding:0 14px; height:34px; gap:7px; font-size:12px }
   .views button { height:56px; padding:2px; font-size:10px }
   .views canvas { width:64px; height:36px }
+  .all-views canvas { width:min(64px,calc(11.6vw - 5px)) }
   #drawer { top:55px; right:var(--edge); left:auto; width:var(--panel); bottom:8px; max-height:calc(100dvh - 63px); border-radius:18px; padding-bottom:0 }
   .drawer-header { padding:16px 20px 14px }
   #drawer-content { padding:0 16px 18px }
@@ -559,7 +582,8 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   .riding dialog .thumb {grid-row:1/5;max-height:50dvh;margin:0 auto}
   .riding dialog .link {min-width:0;margin:0;padding:9px 12px}
   .riding dialog :is(.primary,.secondary,.quiet) {height:38px;margin-top:5px}
-  #ride-start {height:36px;font-size:12px;padding:0 14px}
+  #ride-start {height:36px;font-size:12px;padding:0 14px;margin:0}
+  .close-up header h1::before { inset:-8px }
   #ride-start .glyph {width:18px}
   #ride-tray {padding:4px 6px 4px 4px;bottom:max(9px,env(safe-area-inset-bottom))}
   #ride-tray button {height:37px;min-width:38px}

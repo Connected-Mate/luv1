@@ -41,6 +41,8 @@ const english={
   'Porte gauche':'Left door','Porte droite':'Right door','Trappe supérieure':'Top hatch',
   'Trois quarts':'¾ view',Gauche:'Left',Droite:'Right',Avant:'Front',Arrière:'Rear',Dessus:'Top',
   Guidon:'Cockpit',Compteur:'Display','Commodo gauche':'Left controls','Commodo droit':'Right controls',
+  'Frein avant':'Front brake',Frein:'Brake',Moteur:'Motor',Amortisseur:'Shock absorber',
+  Ressort:'Spring',Phare:'Headlight','Feu arrière':'Tail light','Feu AR':'Tail',Détails:'Details',
   Rétroviseurs:'Mirrors',
   Standard:'Standard',Cargo:'Cargo',Animaux:'Pet','Cadre ouvert':'Open',
   Motif:'Finish',Expressif:'Bold',Équilibré:'Balanced',Subtil:'Subtle',Uni:'Gloss',Mat:'Matte',Transparent:'Clear',

@@ -60,7 +60,8 @@ export async function snapshot(vehicle, state) {
     const parent=inv.clone().multiply(node.parent.matrixWorld);
     const angles=[...new Set([0,50,100,state[key]])];
     const poses=angles.map(percent=>{
-      const mat=new Matrix4().compose(node.position,pose(percent/100),node.scale).premultiply(parent);
+      const position=key==='steer'?vehicle.contact.origin(percent):node.position;
+      const mat=new Matrix4().compose(position,pose(percent/100),node.scale).premultiply(parent);
       return {percent, transform:mat.toArray()};
     });
     return {name:'Pivot_'+i, key, poses};
@@ -91,15 +92,14 @@ export async function snapshot(vehicle, state) {
       const kind=mat.userData.finishType;
       const micro=!mat.map && !mat.normalMap && !mat.roughnessMap &&
         ({rubber:'rubber',cloth:'cloth',powder:'satin',hub:'satin',plastic:'satin'})[kind];
-      const lamp = mat.name==='Emissive' ? 3.8 :
-        mat.name.includes('rear drl') || mat.name==='Orangelight' ? 1.6 : 0;
+      const lamp=mat.userData.lamp;
       materials.push({
         lamp: lamp ? mat.emissive.clone().multiplyScalar(lamp).toArray() : null,
         windshield:mat.name==='PLEXI_TRANSPARENT',
         color:mat.color.toArray(), emission:mat.emissive.clone().multiplyScalar(mat.emissiveIntensity).toArray(),
         rough:mat.roughness, metal:mat.metalness, alpha:mat.opacity, zone:mat.userData.zone,
-        shade:mat.userData.shade ?? 1, image:image(mat.map,mat.userData.coverage || mat.userData.artwork),
-        backlit:!!mat.emissiveMap,surface:image(mat.roughnessMap),
+        thread:mat.name==='Seat thread',shade:mat.userData.shade ?? 1, image:image(mat.map,mat.userData.coverage || mat.userData.artwork),
+        backlit:!!mat.emissiveMap&&!lamp,surface:image(mat.roughnessMap),
         coverage:mat.userData.coverage,
         normal:image(mat.normalMap || micro,true),period:micro && (micro==='cloth'?.083:micro==='rubber'?.204:.148),
         coat:mat.clearcoat,coatRough:mat.clearcoatRoughness,

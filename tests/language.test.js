@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {defaults,finishes,settings,labels,zones,views} from '../src/config.js';
+import {defaults,finishes,settings,labels,zones,views,closeViews} from '../src/config.js';
 import {chooseLanguage,preferredLanguage,term,percent,decimal,hingeText} from '../src/language.js';
 import {partIcons,icon} from '../src/icons.js';
 import {access,equipment,paintOptions,specifications} from '../src/panels.js';
@@ -17,7 +17,7 @@ test('Le lien explicite prime sur la préférence enregistrée et la langue du n
 test('Les teintes, options, ouvertures et mesures sont traduites dans les deux sens',()=>{
   const names=[
     ...finishes.map(([label])=>label),...Object.values(zones),...Object.values(labels),
-    ...Object.values(views).map(([label])=>label),
+    ...Object.values({...views,...closeViews}).map(([label])=>label),
     ...Object.values(settings).flatMap(([name,options])=>[name,...options.map(([,label])=>label)]),
   ];
   try {

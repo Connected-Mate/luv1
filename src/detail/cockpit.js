@@ -1,11 +1,11 @@
-import {BufferGeometry, Float32BufferAttribute} from 'three';
+import {BufferGeometry, Float32BufferAttribute, Vector3} from 'three';
 import {Assembly,bolt} from './parts.js';
 import {consolePanel,display,gripRubber} from './instruments.js';
 import {controls,switchInk} from './controls.js';
 
 // Sections down the curved brake lever, measured from the end of the bar.
 // Its flattened underside swells toward a cylindrical pivot and a ball end.
-function lever(bar) {
+function lever(bar,s) {
   const sections=[
     [-181,-48,-8,8,4],[-175,-51,-9,12,5.25],[-168,-53,-9.6,14,5.45],
     [-159,-57,-10,13,5.45],[-148,-61,-11,11.3,5.45],[-137,-64,-11.9,8.6,5.45],
@@ -26,14 +26,16 @@ function lever(bar) {
   const g=new BufferGeometry();
   g.setAttribute('position',new Float32BufferAttribute(p,3));
   g.setIndex(ix);g.computeVertexNormals();
-  bar.emit('lever',g);
-  bar.at(-106,-21,-20.5).ball('lever',9.67,28);
+  const blade=bar.label(s>0?'LeftBlade':'RightBlade');
+  blade.emit('lever',g);
+  blade.at(-106,-21,-20.5).ball('lever',9.67,28);
   const pivot=bar.at(-52,-16,-168).turn(-90);
   pivot.disk('satin',13.4,17.1,.64);
   pivot.at(0,0,15).disk('lever',10.26,3.8,.72,6);
   bolt(pivot.at(0,0,18.3),6.02,'gunmetal');
   pivot.at(0,0,-2.8).disk('gunmetal',8.52,4.32,.42,6);
   pivot.at(0,0,-4.58).disk('satin',5.31,2.7,.3);
+  return pivot;
 }
 
 function hydraulics(bar) {
@@ -99,6 +101,21 @@ function mirror(side,bar) {
   ],18,645);
 }
 
+// Vertex positions are baked into the frame for batching and export. Rotate
+// the four movable pieces about their actual pins in the same frame.
+function pivot(base,name,hinge,axis,travel,action) {
+  const mesh=base.getObjectByName(name),m=hinge.basis;
+  const centre=new Vector3().setFromMatrixPosition(m);
+  const direction=axis.transformDirection(m);
+  const sweep=travel*Math.sign(m.determinant())*Math.PI/180;
+  mesh.userData.detail='Handlebar';
+  mesh.userData.action=action;
+  return value=>{
+    mesh.quaternion.setFromAxisAngle(direction,sweep*value);
+    mesh.position.copy(centre).applyQuaternion(mesh.quaternion).negate().add(centre);
+  };
+}
+
 export function cockpit(base) {
   // Keep the cast yoke, centre post, steel handlebar and screen bracket.
   // This single source mesh bundles both low-resolution control assemblies.
@@ -107,11 +124,15 @@ export function cockpit(base) {
   old.removeFromParent();
   const parts=new Assembly('Handlebar',{grip:gripRubber(),switches:switchInk(),lcd:display(true)});
   consolePanel(parts);
+  const pins=[];
   for(const s of [1,-1]){
     const side=parts.scale(1,1,s);
     const bar=side.at(-213.395,1122.15,352.43).turn(-1.6,21.36);
-    controls(bar,s);
-    lever(bar);hydraulics(bar);mirror(side,bar);
+    pins.push([s>0?'LeftBlade_lever':'RightBlade_lever',lever(bar,s),new Vector3(0,0,1),16.7,s>0?'pullLeft':'pullRight']);
+    pins.push([s>0?'Beam_lever':'Start_red',controls(bar,s),new Vector3(1,0,0),s>0?28:-30,s>0?'light':'ride']);
+    hydraulics(bar);mirror(side,bar);
   }
-  return parts.finish(base);
+  const materials=parts.finish(base);
+  base.controls=Object.fromEntries(pins.map(args=>[args[4],pivot(base,...args)]));
+  return materials;
 }

@@ -78,9 +78,9 @@ function edgeLoop(points,faces) {
   return longest;
 }
 
-function sew(parts,points,closed=false) {
+function sew(parts,points) {
   if(points.length<5)return;
-  const curve=new CatmullRomCurve3(points,closed);
+  const curve=new CatmullRomCurve3(points);
   curve.arcLengthDivisions=points.length*3;
   const n=Math.floor(curve.getLength()/5.1);
   if(!n)return;
@@ -91,8 +91,7 @@ function sew(parts,points,closed=false) {
   for(let k=0;k<n;k++){
     const a=samples[4*k],b=samples[4*k+4];
     t.subVectors(b,a).normalize();
-    if(closed)v.set(0,1,.42*Math.sign(a.z));
-    else v.set(0,.15,Math.sign(a.z));
+    v.set(0,.15,Math.sign(a.z));
     u.crossVectors(v,t).normalize();
     v.crossVectors(t,u).normalize();
     for(let j=0;j<4;j++){
@@ -137,7 +136,14 @@ export function upholstery(group,id) {
       const lines=hems(points,f,points.some(p=>p.x<0));
       for(const side of [0,1]){
         const edge=lines[side];
-        if(edge.length>5)parts.emit('piping',new TubeGeometry(new CatmullRomCurve3(edge),edge.length,.72,6));
+        if(edge.length>5){
+          // Return both cut ends into the upholstery, clear of the latch.
+          for(let i=0;i<edge.length;i++){
+            const end=Math.min(i,edge.length-i-1);
+            if(end<4)edge[i].z-=Math.sign(edge[i].z)*1.32*(1-end/4)**2;
+          }
+          parts.emit('piping',new TubeGeometry(new CatmullRomCurve3(edge),edge.length,.72,6));
+        }
         sew(parts,lines[side+2]);
       }
     } else {

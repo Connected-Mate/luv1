@@ -28,6 +28,18 @@ func checkDefaultFile(_ url: URL) async throws {
     guard abs(narrow.z - 0.764) < 0.012, abs(narrow.y - 1.27) < 0.01 else {
         throw Failure.wrongGeometry("Gabarit sans rétroviseurs")
     }
+    let steering = english ? "Handlebars" : "Guidon"
+    let turns = english ? ["Left", "Straight", "Right"] : ["Gauche", "Centre", "Droite"]
+    for turn in turns {
+        guard sets[steering]?.configurations[turn] != nil else {
+            throw Failure.missingChoice(steering + " / " + turn)
+        }
+    }
+    let turned = try await Entity(from: catalog, configurations: [steering: turns[0]])
+    let tilted = turned.visualBounds(relativeTo: nil).extents
+    guard tilted.y > size.y + 0.035 else {
+        throw Failure.wrongGeometry("Braquage du guidon et des rétroviseurs")
+    }
     let hinges = english ? ["Left_door", "Right_door", "Hatch"] : ["Porte_gauche", "Porte_droite", "Trappe"]
     let poses = english ? ["Closed", "Half_open", "Open"] : ["Fermee", "Mi_ouverte", "Ouverte"]
     for name in hinges {
@@ -56,7 +68,7 @@ func checkDefaultFile(_ url: URL) async throws {
     guard abs(wide.z - 1.66) < 0.02, size.z < partial.z, partial.z < wide.z, partial.y < size.y else {
         throw Failure.wrongGeometry("Ouvertures et retrait du pare-brise")
     }
-    print("RealityKit a vérifié \(sets.count) groupes, les trois positions et le retrait des rétroviseurs et du pare-brise.")
+    print("RealityKit a vérifié \(sets.count) groupes, les trois ouvertures, le braquage et le retrait des rétroviseurs et du pare-brise.")
 }
 
 do {

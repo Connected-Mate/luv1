@@ -9,6 +9,9 @@ import { assetURL } from './sources.js';
 import { parts } from './config.js';
 import {prepareSurface} from './surface.js';
 import {cockpit} from './detail/cockpit.js';
+import {hardware} from './detail/hardware.js';
+import {contactPatch,linkSteering} from './detail/steering.js';
+import {lampCover,lamps,projectors} from './detail/lighting.js';
 import {updateDisplay} from './detail/instruments.js';
 import {upholstery} from './detail/upholstery.js';
 
@@ -65,8 +68,11 @@ function loadPart(id) {
     const group = gltf.scene;
     group.userData.part = id;
     const materials = new Map();
-    if(id===5)for(const m of cockpit(group))materials.set(m,m);
+    if(id===5)for(const m of [...cockpit(group),...hardware(group)])materials.set(m,m);
+    if(id===6||id===7)for(const m of projectors(group,id===7))materials.set(m,m);
     if(id===23||id===26)for(const m of upholstery(group,id))materials.set(m,m);
+    const joints=[];
+    if(id>=5&&id<=11)joints.push(linkSteering(group,id));
     group.traverse(mesh => {
       if (!mesh.isMesh) return;
       const original = mesh.material;
@@ -85,7 +91,6 @@ function loadPart(id) {
     });
     illuminate(group,light);
     // The exported hinges use different local axes and durations.
-    const joints = [];
     for (const track of gltf.animations[0]?.tracks || []) {
       const node = group.getObjectByName(track.name.split('.')[0]);
       const key = id === 23 ? 'lid' : track.name.includes('Door_R') ? 'right' : 'left';
@@ -105,8 +110,8 @@ function loadPart(id) {
         .setFromAxisAngle(new Vector3(0,0,1), (55 * Math.PI / 180) * (t * t * (3 - 2*t)))
         .multiply(rest)});
     }
-    const floor = id === 10 || id === 11 ? -new Box3().setFromObject(group, true).min.y : 0;
-    return {id, group, materials: [...materials.values()], joints, floor};
+    const contact = id===10 || id===11?contactPatch(group):null;
+    return {id, group, materials: [...materials.values()], joints, contact};
   });
 }
 
@@ -206,6 +211,7 @@ function studioMaterial(m) {
   } else if (n === 'License plate') {
     mat.metalness = 0;
   }
+  if(n==='Lens')lampCover(mat);
   prepareSurface(mat);
   return mat;
 }
@@ -269,15 +275,7 @@ function finish(mat, id, state, maps) {
   if (id === 36 && n === 'Material #41') set('basketLogo');
   if (id === 36 && n === 'Basket') mat.roughness = .62;
   if (n === 'Bag') set('luggage', .8);
-  if (n === 'Emissive') {
-    mat.color.set('#77818c');
-    mat.metalness = .46; mat.roughness = .28;
-    mat.emissive.set('#e5f7ff'); mat.emissiveIntensity = state.light ? 3.8 : 0;
-  }
-  if (n.includes('rear drl') || n === 'Orangelight') {
-    mat.color.set('#b3150e'); mat.emissive.set('#f42a10');
-    mat.emissiveIntensity = state.light ? 1.6 : 0;
-  }
+  lamps(mat,state.light);
 }
 
 export class Vehicle {
@@ -308,9 +306,15 @@ export class Vehicle {
       const pockets = pieces.find(p=>p.id===31)?.joints;
       if (left && pockets) for (const j of pockets) j.pose=left.pose;
       this.mounted = pieces;
+      const base=pieces.find(p=>p.id===5);
+      this.controls=base.group.controls;
+      this.stopLamp=base.materials.find(m=>m.name==='Tail LED');
       this.root.add(...pieces.map(p => p.group));
-      this.root.position.y = pieces.find(p => p.id === state.tyres).floor;
+      this.contact=pieces.find(p=>p.id===state.tyres).contact;
+      this.root.position.y=this.contact.floor;
     }
+    this.lights=state.light;
+    this.controls?.light(1-state.light);
     for (const p of pieces) {
       p.materials.forEach(m => finish(m, p.id, state, maps));
       if(p.id===5)p.group.traverse(o=>{
@@ -323,7 +327,18 @@ export class Vehicle {
     return true;
   }
   pose(values) {
-    for (const {key, node, pose} of this.joints) node.quaternion.copy(pose(values[key] / 100));
+    for (const {key,node,pose} of this.joints) {
+      const value=values[key]??(key==='steer'?50:0);
+      if(key==='steer')this.contact.origin(value,node.position);
+      node.quaternion.copy(pose(value/100));
+    }
+    const {pullLeft=0,pullRight=0,press=0}=values;
+    if(this.controls){
+      this.controls.pullLeft(pullLeft);
+      this.controls.pullRight(pullRight);
+      this.controls.ride(press);
+    }
+    if(this.stopLamp)this.stopLamp.emissiveIntensity=this.lights*this.stopLamp.userData.lamp+4*Math.max(pullLeft,pullRight);
     this.root.updateMatrixWorld(true);
   }
   bounds() {

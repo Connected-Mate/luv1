@@ -4,7 +4,8 @@ import {
   Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer, NeutralToneMapping,
 } from 'three';
 import { Vehicle } from './vehicle.js';
-import { detailView,views,isCockpit } from './config.js';
+import {views,isCloseView,viewGroup} from './config.js';
+import {inspection} from './detail/steering.js';
 import { guideSegments } from './annotations.js';
 import { Ground } from './ground.js';
 import { Occlusion } from './occlusion.js';
@@ -117,7 +118,7 @@ export class Studio {
     this.anchor.add(rim);
     this.key=key;this.rim=rim;
     this.target = {az: radians(views.main[1]), el: radians(views.main[2]), zoom:1,
-      px:0, py:0, left:0, right:0, lid:0,detail:0,fx:0,fy:0,fz:0,span:1};
+      px:0, py:0, left:0, right:0, lid:0,steer:50,pullLeft:0,pullRight:0,press:0,detail:0,fx:0,fy:0,fz:0,span:1};
     this.current = {...this.target};
     this.pointer = new Map();
     this.frame = 0;
@@ -164,8 +165,8 @@ export class Studio {
     if (!ready) return false;
     this.occlusion.setup(this.vehicle.root);
     this.config = state;
-    const pose=this.detailKey?detailView(this.detailKey,state):state;
-    for (const part of ['left','right','lid']) {
+    const pose=this.detailKey?inspection(this.detailKey,state):state;
+    for (const part of ['left','right','lid','steer']) {
       this.target[part] = pose[part];
       if (immediate) this.current[part] = pose[part];
     }
@@ -176,9 +177,9 @@ export class Studio {
     return true;
   }
   inspect(zone,state,direct=false) {
-    if(this.photo || this.immersive || (zone===this.detailKey&&!isCockpit(zone)))return;
+    if(this.photo || this.immersive || (zone===this.detailKey&&!isCloseView(zone)))return;
     if(zone) {
-      const {az,el,...pose}=detailView(zone,state);
+      const {az,el,...pose}=inspection(zone,state);
       if(!this.detailKey) {
         this.returnView={...this.target};
         for(const k of ['fx','fy','fz','span'])this.current[k]=pose[k];
@@ -226,12 +227,14 @@ export class Studio {
     this.timestamp = time;
     let changed = false, opening = false;
     for (const key of Object.keys(this.target)) {
-      const door = key === 'left' || key === 'right' || key === 'lid';
+      const door = key==='steer'||key==='left'||key==='right'||key==='lid';
       const d = this.target[key] - this.current[key];
       if (!d) continue;
-      if (door) opening = true;
+      const actuator=key==='pullLeft'||key==='pullRight'||key==='press';
+      if (door||actuator) opening = true;
       if (reduced.matches || Math.abs(d) < (door ? .05 : .00013)) this.current[key] = this.target[key];
       else if (door) this.current[key] += clamp(d, -dt*147, dt*147);
+      else if(actuator)this.current[key]+=clamp(d,-dt*9,dt*9);
       else this.current[key] += d * (1 - Math.exp(-dt * (this.pointer.size ? 33 : 11)));
       changed = true;
     }
@@ -354,19 +357,34 @@ export class Studio {
     const hits = this.ray.intersectObject(this.vehicle.root,true);
     for (const {object,point} of hits) {
       if (!object.visible || object.material.name === 'PLEXI_TRANSPARENT') continue;
-      const {detail}=object.userData;
-      if(!this.photo&&!this.immersive&&(!this.detailKey||isCockpit(this.detailKey))) {
+      const {detail,action}=object.userData;
+      if(!this.photo&&!this.immersive&&(!this.detailKey||isCloseView(this.detailKey))) {
         const bars=detail==='Handlebar'||detail==='Mirrors'||detail==='Instrument'||
-          object.name==='BaseFrame035'||(object.name==='BaseFrame024'&&point.y>.92);
+          (object.userData.motion==='bar'&&object.userData.source===5&&point.y>.92);
         if(bars) {
           if(!this.detailKey)return 'cockpit';
-          const target=Math.abs(point.z)<.13?'display':point.z>0?'controls-left':'controls-right';
+          const local=object.worldToLocal(point.clone());
+          const target=detail==='Instrument'||Math.abs(local.z)<.13?'display':local.z>0?'controls-left':'controls-right';
+          if(target===this.detailKey && action)return action;
           return target===this.detailKey?'cockpit':target;
         }
-        if(isCockpit(this.detailKey))return null;
+        if(viewGroup(this.detailKey)==='cockpit')return null;
+        const {x,y,z}=point,id=object.userData.source;
+        let inspection;
+        if((id===6||id===7) && (this.config.fork===6?y>.714:y>.646&&y<.766))
+          inspection='headlight';
+        else if(id===5 && x>.977 && y<.566)inspection='taillight';
+        else if(detail==='Suspension'||object.name==='BaseFrame041'||
+          (id===5 && y>.35 && y<.62 && z>.064 && Math.abs(x+.692*y-.942)<.054))
+          inspection='spring';
+        else if([5,6,7,10,11].includes(id) && y<.604 && Math.abs(x)>.5)
+          inspection=x<0?'brake':'motor';
+        if(inspection && inspection!==this.detailKey)return inspection;
+        if(inspection==='headlight'||inspection==='taillight')return 'light';
+        if(this.detailKey)return null;
       }
       if(this.detailKey)return object.material.userData.zone || null;
-      for (let o=object; o; o=o.parent) if (o.userData.joint) return o.userData.joint;
+      for (let o=object; o; o=o.parent) if (o.userData.joint && o.userData.joint!=='steer') return o.userData.joint;
       return object.material.userData.zone || null;
     }
     return null;
@@ -385,7 +403,12 @@ export class Studio {
   }
   attach() {
     const {canvas,pointer,target} = this;
-    let dragging = false, start, hover = 0;
+    let dragging = false, start, hover = 0,hold,turn;
+    const release=()=>{
+      turn=null;
+      if(!hold)return;
+      target[hold.key]=0;hold=null;this.request();
+    };
     canvas.addEventListener('contextmenu', e => e.preventDefault());
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
@@ -395,7 +418,19 @@ export class Studio {
       canvas.setPointerCapture(e.pointerId);
       pointer.set(e.pointerId,new Vector2(e.clientX,e.clientY));
       if (pointer.size===1) { dragging=false; start=new Vector2(e.clientX,e.clientY); }
-      else dragging=true;
+      else {release();dragging=true;}
+      if(!dragging&&e.button===0&&this.detailKey==='cockpit'){
+        const side=this.pick(e.clientX,e.clientY);
+        if(side==='controls-left'||side==='controls-right')
+          turn={value:target.steer,side:side==='controls-left'?-1:1};
+      }
+      if(!dragging && e.button===0 && this.detailKey?.startsWith('controls-')) {
+        const part=this.pick(e.clientX,e.clientY);
+        if(['pullLeft','pullRight','ride'].includes(part)) {
+          hold={key:part==='ride'?'press':part,id:e.pointerId};
+          target[hold.key]=1;this.request();
+        }
+      }
       canvas.dataset.cursor='grabbed';
       this.onhint?.(null);
     });
@@ -409,7 +444,16 @@ export class Studio {
         return;
       }
       const pos = new Vector2(e.clientX,e.clientY);
+      if(hold && hold.key!=='press')return;
       if (!dragging && pos.distanceTo(start) < 5) return;
+      if(turn){
+        dragging=true;
+        const delta=pos.x-start.x+(pos.y-start.y)*1.5*turn.side;
+        const next=clamp(Math.round(turn.value+delta*214/Math.min(this.w,this.h)),0,100);
+        if(next!==target.steer)this.onsteer?.(next);
+        return;
+      }
+      release();
       dragging=true;
       const old = pointer.get(e.pointerId);
       const dx = pos.x-old.x, dy=pos.y-old.y;
@@ -438,9 +482,12 @@ export class Studio {
     });
     const up = e => {
       if (!pointer.delete(e.pointerId)) return;
+      turn=null;
+      const pressed=hold?.id===e.pointerId?hold.key:null;
+      if(pressed)release();
       canvas.dataset.cursor='';
       if (!dragging && e.type==='pointerup' && e.button===0) {
-        const part = this.pick(e.clientX,e.clientY);
+        const part = pressed==='press'?'ride':pressed?null:this.pick(e.clientX,e.clientY);
         if (part) this.ontap?.(part);
       }
       if (!pointer.size) this.request();

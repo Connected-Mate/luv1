@@ -1,4 +1,4 @@
-import {availableZones, settings, zones, labels, finishes, paletteFor, swatches, cargoFits, views, cockpitViews} from './config.js';
+import {availableZones, settings, zones, labels, finishes, paletteFor, swatches, cargoFits, views, cockpitViews, mechanicalViews, steeringDegrees} from './config.js';
 import {assetURL} from './sources.js';
 import {icon,partIcons} from './icons.js';
 import {language,t,term,percent,decimal} from './language.js';
@@ -58,16 +58,48 @@ export function access(c) {
         : `<button class="small-action" data-key="panel" data-value="12">${icon('body')}${t('Monter les portes','Fit doors')}</button>`}
     </div>`;
 }
-export function angles(current,cockpit) {
-  const list=cockpit?cockpitViews:{...views,cockpit:cockpitViews.cockpit};
-  const back=cockpit?`<button data-act="all-views">${icon('back')}${t('Retour','Back')}</button>`:'';
-  return `<div class="views ${cockpit?'in-cockpit':'all-views'}">${back}${Object.entries(list).map(([v,[label]])=>{
-    const short=({'controls-left':'Gauche','controls-right':'Droite'})[v];
+function turnLabel(value) {
+  const degrees=steeringDegrees(value),num=Math.max(1,Math.round(Math.abs(degrees)));
+  return value===50?t('Tout droit','Straight'):num+'° · '+(degrees>0?t('Gauche','Left'):t('Droite','Right'));
+}
+
+function steering(value,hidden=false) {
+  const reset=t('Recentrer le guidon','Centre handlebars');
+  return `<div class="steering" ${hidden?'hidden':''}>
+    <button type="button" data-act="straight" data-tip="${reset}" aria-label="${reset}">${icon('cockpit')}</button>
+    <input type="range" min="0" max="100" step="1" value="${value}" data-steer
+      aria-label="${t('Braquage du guidon','Steering angle')}" aria-valuetext="${turnLabel(value)}">
+    <output aria-hidden="true"></output>
+  </div>`;
+}
+
+export function showSteering(root,value,visible) {
+  const bar=root.querySelector('.steering');
+  if(!bar)return;
+  const slider=bar.querySelector('input'),degrees=steeringDegrees(value);
+  bar.hidden=!visible;
+  slider.value=value;
+  slider.setAttribute('aria-valuetext',turnLabel(value));
+  bar.style.setProperty('--turn',-degrees+'deg');
+  bar.style.setProperty('--from',Math.min(50,value)+'%');
+  bar.style.setProperty('--to',Math.max(50,value)+'%');
+  bar.querySelector('output').textContent=value===50?'0°':Math.max(1,Math.round(Math.abs(degrees)))+'° '+(
+    degrees>0?t('G','L'):t('D','R'));
+}
+
+export function angles(current,group,c) {
+  const list=group==='cockpit'?cockpitViews:group==='brake'?mechanicalViews:
+    {...views,cockpit:cockpitViews.cockpit,brake:['Détails']};
+  const back=group?`<button data-act="all-views">${icon('back')}${t('Retour','Back')}</button>`:'';
+  const toggle=group?`<button data-act="light" aria-pressed="${!!c.light}">${icon('light')}${term('Feux')}</button>`:'';
+  return `<div class="views ${group?'in-'+group:'all-views'}">${back}${Object.entries(list).map(([v,[label]])=>{
+    const short=({'controls-left':'Gauche','controls-right':'Droite',spring:'Ressort',taillight:'Feu AR',brake:group?'Frein':'Détails'})[v];
     return `<button aria-pressed="${current===v}" aria-label="${term(label)}" data-view="${v}"><canvas width="192" height="120" aria-hidden="true"></canvas>${term(short||label)}</button>`;
-  }).join('')}</div>`;
+  }).join('')}${toggle}</div>${group==='cockpit'?steering(c.steer,current!=='cockpit'):''}`;
 }
 
 function setting(c,key) {
+  if(key==='steer')return `<div class="setting"><h3 class="subhead">${t('Braquage','Steering')}</h3>${steering(c.steer)}</div>`;
   if ((key==='tint' && !c.shield) || (key==='pattern' && c.panel!==12)) return '';
   if (['floor','shelf','top'].includes(key) && c.panel===21) return '';
   if (key==='shelf' && [32,35,36].includes(c.cargo)) return '';
@@ -96,7 +128,7 @@ function setting(c,key) {
 export function equipment(c,open) {
   const groups=[
     ['body',t('Carrosserie','Bodywork'),['panel','pattern','saddle']],
-    ['wheel',t('Avant et roues','Front end and wheels'),['fork','tyres','shield','tint','mirrors','light']],
+    ['wheel',t('Avant et roues','Front end and wheels'),['fork','tyres','steer','shield','tint','mirrors','light']],
     ['inner',t('Coffre','Storage')+' · 120 L',['top','floor','shelf','cargo']],
     ['bag',t('Bagagerie','Luggage'),['grab','rack','racks','extra']],
   ];

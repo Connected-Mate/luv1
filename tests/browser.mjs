@@ -93,6 +93,7 @@ test('Modèle, réglages, lien et export avec ses variantes',async t=>{
   assert.equal(selected.Porte_gauche,'Ouverte_a_42_pour_cent');
   assert.equal(selected.Porte_droite,'Fermee');
   assert.equal(selected.Trappe,'Ouverte');
+  assert.equal(selected.Guidon,'Centre');
   assert.equal(selected.Panneaux,'Sur_mesure');
 });
 
@@ -117,6 +118,7 @@ test('Le guidon, les deux commodos et le compteur restent accessibles sur télé
   await page.locator('.ride-entry:visible').click();
   await page.waitForSelector('#ride-play');
   assert.match(await page.locator('#ride-shot').innerText(),/Cockpit/);
+  assert.equal(new URL(page.url()).searchParams.get('lens'),'cockpit');
   await click('#ride-shot');await click('[data-lens=side]');
   await click('#ride-shot');await click('[data-lens=cockpit]');
   await click('#ride-exit');
@@ -128,6 +130,41 @@ test('Le guidon, les deux commodos et le compteur restent accessibles sur télé
   assert.equal(state().mirrors,0);
   await page.reload();await ready();
   assert.deepEqual(state(),{...base,mirrors:0});
+});
+
+test('Braquage, optiques et points de vue partagés sur la version Cross',async t=>{
+  const {page,click,state,ready}=await visit(t,true);
+  await page.goto(new URL('?lang=fr&view=cockpit#v1.h7.ia.u16',url).href);
+  await ready();
+  await page.locator('#choices [data-steer]').fill('18');
+  await page.waitForFunction(()=>location.hash.includes('.yi'));
+  const turned=state();
+  assert.deepEqual([turned.steer,turned.fork,turned.tyres,turned.left],[18,7,10,42]);
+  await click('[data-act=all-views]');
+  await click('[data-view=brake]');
+  for(const key of ['motor','spring','taillight','headlight']){
+    await click('[data-view='+key+']');
+    assert.equal(new URL(page.url()).searchParams.get('view'),key);
+    assert.deepEqual(state(),turned);
+  }
+  await click('[data-act=light]');
+  assert.equal(state().light,0);
+  await page.reload();await ready();
+  assert.equal(await page.locator('[data-view=headlight]').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('[data-act=light]').getAttribute('aria-pressed'),'false');
+  await click('[data-lang=en]');
+  assert.equal(await page.locator('[data-view=headlight]').innerText(),'Headlight');
+  await click('#place-button');
+  const file=readZip(await download(page,'#download a'));
+  const root=readUSDC(file.get('LUV1.usdc')).getPrimAtPath('/LUV1');
+  assert.equal(root.metadata.variants.Handlebars,'Custom');
+  assert.equal(root.metadata.variants.Lights,'Off');
+  assert.equal(root.metadata.variants.Left_door,'Open_42_percent');
+  assert.deepEqual([...root.variantSets.get('Handlebars').keys()].sort(),['Custom','Left','Right','Straight']);
+  await click('dialog .close');
+  await click('[data-view=cockpit]');
+  await click('#choices [data-act=straight]');
+  assert.deepEqual(state(),{...turned,steer:50,light:0});
 });
 
 test('Langue, nuancier, inspection intérieure et variantes Apple restent synchronisés',async t=>{
@@ -160,6 +197,7 @@ test('Langue, nuancier, inspection intérieure et variantes Apple restent synchr
   const archive=readZip(await download(page,'#download a'));
   const selected=readUSDC(archive.get('LUV1.usdc')).getPrimAtPath('/LUV1').metadata.variants;
   assert.equal(selected.Right_door,'Open_63_percent');
+  assert.equal(selected.Handlebars,'Straight');
   assert.equal(selected.Hatch,'Closed');
   assert.equal(selected.Panels,'Moss');
   assert.equal(selected.Tray_colour,'Coral');

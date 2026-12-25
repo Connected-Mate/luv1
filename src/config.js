@@ -32,10 +32,24 @@ export const cockpitViews={
   'controls-right':['Commodo droit',-.269,1.115,-.25,.297,107,28],
 };
 export const isCockpit=key=>Object.hasOwn(cockpitViews,key);
+export const mechanicalViews={
+  brake:['Frein avant',-.723,.328,.065,.438,14,9],
+  motor:['Moteur',.754,.301,.105,.474,24,13],
+  spring:['Amortisseur',.623,.47,.108,.392,32,12],
+  headlight:['Phare',-.605,.856,0,.346,-68,12],
+  taillight:['Feu arrière',1.033,.487,0,.354,73,9],
+};
+export const closeViews={...cockpitViews,...mechanicalViews};
+export const isCloseView=key=>Object.hasOwn(closeViews,key);
+export const viewGroup=key=>isCockpit(key)?'cockpit':isCloseView(key)?'brake':null;
+// A limited range for the visualisation. The value in links runs left to
+// right from 0 to 100. This is not a specified steering lock or turn radius.
+export const steeringDegrees=value=>(50-value)*.44;
 // Inspection cameras in metres, relative to the floor. The last two flags
 // open a door or the hatch only while inspecting a concealed finish.
 export function detailView(zone,c) {
-  const [x,y,z,span,az,el,door,hatch]=isCockpit(zone)?cockpitViews[zone].slice(1):{
+  const [x,y,z,span,az,el,door,hatch]=zone==='headlight'&&c.fork===7?
+    [-.81,.713,0,.312,-78,2]:isCloseView(zone)?closeViews[zone].slice(1):{
     body:[-.07,.60,.18,1.08,-31,17],
     seat:[.38,.81,.03,1.08,32,28],
     frame:[.26,.45,.10,.9,26,17],
@@ -51,7 +65,7 @@ export function detailView(zone,c) {
     basketLogo:[-.27,.38,.19,.35,-17,9],
     luggage:c.extra===39?[.77,.67,.22,.92,37,18]:[1.01,1,0,.86,44,21],
   }[zone];
-  return {fx:x,fy:y,fz:z,span,az,el,left:door && c.panel===12?100:0,lid:hatch?100:0,right:0};
+  return {fx:x,fy:y,fz:z,span,az,el,left:door && c.panel===12?100:0,lid:hatch?100:0,right:0,steer:c.steer};
 }
 export const settings = {
   panel: ['Panneaux', [[12, 'Standard'], [21, 'Cargo'], [22, 'Animaux'], [0, 'Cadre ouvert']]],
@@ -79,7 +93,7 @@ export const defaults = Object.freeze({
   mid: '39495b', bag: 'dad1c1', basketLogo: '39495b', luggage: '39495b',
   panel: 12, pattern: 2, saddle: 23, fork: 6, tyres: 11, shield: 8, tint: 1, light: 1,
   top: 27, floor: 29, shelf: 0, cargo: 0, grab: 42, rack: 0, racks: 0, extra: 0,
-  left: 0, right: 0, lid: 0, mirrors: 1,
+  left: 0, right: 0, lid: 0, mirrors: 1, steer: 50,
 });
 
 export function availableZones(c) {

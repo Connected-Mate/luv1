@@ -1,5 +1,6 @@
 import {PerspectiveCamera, Vector3} from 'three';
-import {views, labels, openingAngles, visibleOpening,detailView,isCockpit} from './config.js';
+import {views, labels, openingAngles, visibleOpening,isCloseView} from './config.js';
+import {inspection} from './detail/steering.js';
 import {hingeText,t} from './language.js';
 import {cm} from './panels.js';
 
@@ -18,7 +19,8 @@ export function markJoints(studio, buttons, enabled) {
     }
     const point = cockpit?new Vector3(-.627,1.13,z>=0?.222:-.222):
       key==='lid' ? new Vector3(-.406,.968, .107*z) : new Vector3(-.395,.65,key==='left'?.215:-.215);
-    vehicle.root.localToWorld(point);
+    if(cockpit)vehicle.joints.find(j=>j.key==='steer').node.children[0].localToWorld(point);
+    else vehicle.root.localToWorld(point);
     const {x,y} = studio.project(point);
     if (y<70 || x<10 || x>studio.w-10 || y>studio.h-132 ||
        (cockpit && occupied.some(p=>Math.hypot(x-p.x,y-p.y)<(studio.w<625?32:46)))) {
@@ -69,7 +71,7 @@ export function preview(studio, canvas, name) {
   const w=Math.floor(canvas.width*scale), h=Math.floor(canvas.height*scale);
   const c=new PerspectiveCamera(22,w/h,.05,30);
   const joint=name==='current'?visibleOpening(studio.config):null;
-  const focus=isCockpit(name)?detailView(name,studio.config):null;
+  const focus=isCloseView(name)?inspection(name,studio.config):null;
   const [a,e] = focus?[focus.az,focus.el]:joint?openingAngles[joint]:(views[name]||views.main).slice(1);
   const az=a*Math.PI/180, el=e*Math.PI/180;
   const look = focus?new Vector3(focus.fx,focus.fy,focus.fz):new Vector3(-.04,name==='top'? .5 : .615,0);

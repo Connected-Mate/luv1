@@ -69,10 +69,10 @@ class Ride {
     const r=shot.rider;
     const az=shot.az+pose.yaw+r*pose.steer*.35,el=shot.el+r*pose.pitch*.3;
     const extra=this.tall?clamp(2-shot.zoom):0;
-    // Ease toward the actual rider position rather than cropping a long-lens
-    // rear view. On a portrait screen lean back enough to see both controls.
+    // On a phone prioritise the instrument and both switch blocks. Keep
+    // the horizon above them and let the very ends of the grips run offscreen.
     const portrait=1-smooth(.46,1.42,w/h);
-    const shoulder=.598+.367*portrait;
+    const shoulder=.598+.14*portrait;
     const dist=mix(3.82,shoulder,r);
     const across=1.69+.8*Math.sqrt(Math.abs(Math.cos(shot.az)));
     const rise=Math.sin(el)**2;
@@ -83,10 +83,10 @@ class Ride {
     const along=Math.sin(shot.az)**2*wide;
     const margin=(this.luggage?.13:0)+.085*smooth(1,1.12,shot.zoom)*wide;
     const range=Math.max((across+.07*extra+margin)*h/w,2.05+.28*extra+.92*rise+.31*compact+.16*along);
-    const field=4*shoulder*Math.max(.51,.938/(w/h)*(.598/shoulder));
+    const field=Math.max(2.04*shoulder,2*(1.122-.346*portrait)*h/w);
     c.fov=2*Math.atan(mix(range,field,r)/(2*dist*shot.zoom))*180/Math.PI;
     const low=.113*along+compact*(.034+.032*wide);
-    const p=this.look.set(shot.x,shot.y+extra*.11+pose.heave*.55-low,r*pose.lean*.94);
+    const p=this.look.set(shot.x,shot.y+extra*.11+pose.heave*.55-low+.058*r*portrait,r*pose.lean*.94);
     p.applyAxisAngle(UP,pose.yaw);
     c.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(dist).add(p);
     c.lookAt(p);

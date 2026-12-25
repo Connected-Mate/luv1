@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
+  Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh,
   MeshStandardMaterial, Object3D, Vector3,
 } from 'three';
 import {FRONT,REAR,TAU,random,mix} from './track.js';
@@ -7,32 +7,10 @@ import {sunlight} from './world.js';
 import {projection} from './projection.js';
 import {display,updateDisplay} from '../detail/instruments.js';
 
-const forkAxis=new Vector3(.43,.903,0).normalize(),longAxis=new Vector3(1,0,0);
-const rearArm=new Set(['BaseFrame025','BaseFrame031','BaseFrame032','BaseFrame033',
-  'BaseFrame034','BaseFrame036','BaseFrame049']);
+import {forkAxis} from '../detail/steering.js';
 
-// The manufacturer batches the two wheels by material. Classify whole
-// triangles in the closed rest pose before attaching them to separate hubs.
-const spokes=new Map([
-  ['BaseFrame039',1],['BaseFrame040',1],['BaseFrame050',1],
-  ['BaseFrame045',0],['BaseFrame046',0],['BaseFrame047',0],
-  ['BaseFrame048',0],['BaseFrame055',0],
-]);
-function separate(mesh,height) {
-  const geo=mesh.geometry,idx=geo.index.array,pos=geo.attributes.position;
-  const e=mesh.matrixWorld.elements,faces=[[],[]];
-  const axis=height?1:0;
-  const side=i=>pos.getX(i)*e[axis]+pos.getY(i)*e[4+axis]+pos.getZ(i)*e[8+axis]+e[12+axis]-(height||0);
-  for(let n=0;n<idx.length;n+=3){
-    const a=idx[n],b=idx[n+1],c=idx[n+2];
-    faces[+(side(a)+side(b)+side(c)>0)].push(a,b,c);
-  }
-  return faces.map(indices=>{
-    const g=new BufferGeometry();
-    for(const name of Object.keys(geo.attributes))g.setAttribute(name,geo.attributes[name].clone());
-    g.setIndex(indices);return g;
-  });
-}
+const longAxis=new Vector3(1,0,0);
+const hubs={frontWheel:0,frontBrake:0,rearWheel:1,rearBrake:1};
 
 // Keep the marks in part coordinates. The tyre tread picks up a continuous
 // layer, with torn edges and smaller deposits on the sidewalls and body.
@@ -124,16 +102,24 @@ function treadDirt(radius,seed) {
 
 export function runningGear(studio,world) {
   const vehicle=studio.vehicle,root=new Group(),body=new Group();
-  const steering=new Group(),arm=new Group();
+  const steering=new Group(),arm=new Group(),damper=new Group();
   const supports=[new Group(),new Group()],rollers=[new Group(),new Group()];
-  const own=[],matList=[],clods=[];
+  const matList=[],clods=[];
   const axles=[FRONT,REAR],radius=.2859+vehicle.root.position.y;
   world.uniforms.lampOn.value=studio.config.light;
   world.uniforms.lug.value=Number(studio.config.tyres===10);
   root.add(body,...supports);
-  body.add(steering,arm);
+  body.add(steering,arm,damper);
   steering.position.set(FRONT,radius,0);
   arm.position.set(.323,radius,0);
+  // The top eye stays on the chassis. The lower eye follows the swingarm.
+  // Compress only the length axis, never the coil diameter.
+  damper.matrixAutoUpdate=false;
+  damper.position.set(.543,radius+.29,0);
+  const lug=new Vector3(.692,radius+.064,0);
+  const spring=lug.clone().sub(damper.position),scale=new Vector3(1,1,1);
+  const restLength=spring.length(),undo=new Matrix4().makeRotationZ(-Math.atan2(spring.y,spring.x));
+  lug.sub(arm.position);
   for(let i=0;i<2;i++) {
     supports[i].add(rollers[i]);
     const mud=treadDirt(radius,i+81);
@@ -141,7 +127,9 @@ export function runningGear(studio,world) {
     clods.push(mud);
   }
   let instrument;
-  function attach(mesh,g,hub,spins,bar=false) {
+  function attach(mesh) {
+    const key=mesh.userData.motion,hub=hubs[key];
+    const spins=key==='frontWheel'||key==='rearWheel';
     const source=mesh.material;
     // Give the ride its own screen. Pausing or quitting cannot leak the
     // moving readout back into a studio screenshot or Quick Look export.
@@ -149,41 +137,24 @@ export function runningGear(studio,world) {
     const pose=mesh.matrixWorld.clone();
     if(mat!==instrument && source.name!=='Rear glass')clay(mat,source,pose,world,spins);
     matList.push(mat);
-    const copy=new Mesh(g,mat);
+    const copy=new Mesh(mesh.geometry,mat);
     copy.name=mesh.name;
     copy.matrixAutoUpdate=false;
     copy.matrix.copy(pose);
     copy.receiveShadow=mesh.receiveShadow;
-    const fork=bar||([6,7,8,9].includes(mesh.userData.source) && mesh.name!=='CrossFork007_1')
-      || ['Handlebar','Mirrors','Instrument'].includes(mesh.userData.detail) || mesh.name==='BaseFrame035';
     const group=hub!==undefined?(spins?rollers:supports)[hub]:
-      fork?steering:rearArm.has(mesh.name)?arm:body;
+      key==='bar'?steering:key==='arm'?arm:key==='damper'?damper:body;
     const pivot=hub===undefined?group.position:new Vector3(axles[hub],radius,0);
     copy.matrix.premultiply(new Matrix4().makeTranslation(-pivot.x,-pivot.y,0));
     group.add(copy);
   }
   // Snapshot matrices instead of reparenting studio geometry or modifying
   // the saved door angles. Exports and the AR view keep their clean surfaces.
-  vehicle.pose({left:0,right:0,lid:0});
+  vehicle.pose({left:0,right:0,lid:0,steer:50});
   try {
-    vehicle.root.traverseVisible(mesh=>{
-      if(!mesh.isMesh)return;
-      if(mesh.name==='BaseFrame024' || mesh.name==='BaseFrame052'){
-        // The post and steel bar share their GLB materials with the pegs
-        // and axle fasteners. Only the upper islands steer with the fork.
-        separate(mesh,mesh.name==='BaseFrame024'?.86:.95).forEach((g,i)=>{
-          own.push(g);attach(mesh,g,undefined,false,i===1);
-        });
-      } else if([10,11].includes(mesh.userData.source) || mesh.material.name==='Brake discs'){
-        separate(mesh).forEach((g,i)=>{own.push(g);attach(mesh,g,i,true);});
-      } else {
-        const hub=spokes.get(mesh.name);
-        const caliper=mesh.name==='BaseFrame038'?1:mesh.name==='BaseFrame044'?0:undefined;
-        attach(mesh,mesh.geometry,hub??caliper,hub!==undefined);
-      }
-    });
+    vehicle.root.traverseVisible(mesh=>{if(mesh.isMesh)attach(mesh);});
   } finally {vehicle.pose(studio.current);}
-  const shadows=[body,steering,arm,...supports,...rollers].map(projection).filter(Boolean);
+  const shadows=[body,steering,arm,damper,...supports,...rollers].map(projection).filter(Boolean);
   function move(pose,metres) {
     const {front,rear,lean,yaw,pitch,heave,steer}=pose;
     if(instrument)updateDisplay(instrument,studio.config.light,world.track.speedKmh(metres));
@@ -193,6 +164,10 @@ export function runningGear(studio,world) {
     steering.quaternion.setFromAxisAngle(forkAxis,steer/forkAxis.y);
     const rebound=rear-body.position.y-REAR*sin(body.rotation.z);
     arm.rotation.z=Math.atan2(rebound,REAR-arm.position.x);
+    spring.copy(lug).applyQuaternion(arm.quaternion).add(arm.position).sub(damper.position);
+    scale.x=spring.length()/restLength;
+    damper.matrix.makeRotationZ(Math.atan2(spring.y,spring.x)).scale(scale).multiply(undo).setPosition(damper.position);
+    damper.matrixWorldNeedsUpdate=true;
     const roll=(world.track.travel(metres)/radius)%TAU;
     for(let i=0;i<2;i++){
       supports[i].quaternion.setFromAxisAngle(longAxis,lean);
@@ -203,7 +178,6 @@ export function runningGear(studio,world) {
   }
   function dispose() {
     instrument?.map.dispose();
-    for(const g of own)g.dispose();
     for(const m of matList)m.dispose();
     for(const o of shadows){o.geometry.dispose();o.material.dispose();}
     for(const inst of clods){inst.dispose();inst.geometry.dispose();inst.material.dispose();}

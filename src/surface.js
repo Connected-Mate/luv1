@@ -1,4 +1,31 @@
+import {CanvasTexture} from 'three';
 import {commonGrain} from './grain.js';
+
+let sidewall;
+// Relief, not painted lettering. The two casings have different sizes but
+// share this one-channel height pattern, aligned independently on each side.
+function sidewallMould(){
+  if(sidewall)return sidewall;
+  const c=document.createElement('canvas'),g=c.getContext('2d');
+  c.width=1152;c.height=480;
+  g.fillStyle='black';g.fillRect(0,0,c.width,c.height);
+  g.fillStyle='white';g.strokeStyle='white';g.textAlign='center';g.textBaseline='middle';
+  g.lineJoin='round';g.lineWidth=2.7;
+  for(const [i,label] of ['110/70 - 17','140/80 - 15','TUBELESS'].entries()){
+    const y=80+i*160;
+    g.font=i===2?'bold 83px Arial':'bold 104px Arial';
+    g.letterSpacing=i===2?'12px':'6px';
+    g.fillText(label,576,y+5);
+    g.strokeText(label,576,y+5);
+    for(const s of [-1,1]){
+      g.beginPath();g.moveTo(576+388*s,y);
+      g.lineTo(576+466*s,y);g.stroke();
+    }
+  }
+  sidewall=new CanvasTexture(c);
+  sidewall.flipY=false;sidewall.anisotropy=4;
+  return sidewall;
+}
 const varying=`varying vec3 vSurfacePoint;
 varying vec3 vSurfaceAxis;
 `;
@@ -85,6 +112,7 @@ const materials={
   rubber:`
     vec4 micro=sampleFinish(vSurfacePoint*4.9);
     vec2 axle=vSurfacePoint.xz-axleCenter;
+    axle.y*=axleSign;
     float radius=length(axle);
     float ang=atan(axle.y,axle.x);
     float wall=smoothstep(.204,.221,radius)*(1.-smoothstep(.251,.265,radius));
@@ -92,10 +120,18 @@ const materials={
     float mold=ridge(radius,.216,.0011)+ridge(radius,.247,.0008)+ridge(radius,.251,.00055);
     float rib=sin(ang*320.+radius*420.);
     float ribs=rib*wall*(1.-smoothstep(.002,.012,fwidth(ang)));
+    float edge=-sign(vSurfacePoint.y)*axleSign;
+    vec2 printUV=vec2(.5+edge*atan(axle.x*sign(axle.y),abs(axle.y))*1.12,
+      .5+(.233-radius)*36.);
+    float row=axle.y<0.?2.:(vSurfacePoint.x<-.7?0.:1.);
+    float raised=texture2D(tyreMould,vec2(printUV.x,(row+clamp(printUV.y,0.,1.))/3.)).r*wall;
+    ribs*=1.-raised;
     float h=.00036*mold+.000076*ribs+(.00017+.00015*wear)*micro.g+.00014*micro.b;
     diffuseColor.rgb*=.87+.28*wall+.75*wear+.46*micro.g+.55*micro.b+.23*mold+.085*ribs;
     roughnessFactor=clamp(.63+.21*wear-.085*wall-.1*mold+.32*micro.g+.1*micro.b,.36,.95);
-    normal=relief(normal,h);
+    diffuseColor.rgb*=1.+raised*.42;
+    roughnessFactor-=.09*raised;
+    normal=relief(normal,h+.00082*raised);
   `,
   hub:`
     vec4 micro=sampleFinish(vSurfacePoint*4.5);
@@ -138,7 +174,7 @@ export function prepareSurface(mat) {
   const axleCenter=name==='RS_TireDirty'
     ? 'vec2(vSurfacePoint.x<-.8?-1.5202:.0006,-.00015)'
     : 'vec2(vSurfacePoint.x<-.36?-1.1123:.4083,.2864)';
-  const code=materials[type].replace('axleCenter',axleCenter);
+  const code=materials[type].replace('axleCenter',axleCenter).replaceAll('axleSign',name==='Tire'?'1.':'(-1.)');
   mat.customProgramCacheKey=()=>type+(name==='Tire'?'-allroad':'');
   mat.onBeforeCompile=shader=>{
     shader.uniforms.finishGrain={value:grain};
@@ -149,6 +185,10 @@ export function prepareSurface(mat) {
     `);
     shader.fragmentShader=varying+shader.fragmentShader.replace('void main() {', functions+'\nvoid main() {')
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+code);
+    if(type==='rubber'){
+      shader.uniforms.tyreMould={value:sidewallMould()};
+      shader.fragmentShader='uniform sampler2D tyreMould;\n'+shader.fragmentShader;
+    }
     if(type==='paint') {
       shader.uniforms.studioPanels=mat.userData.panels;
       shader.fragmentShader='uniform bool studioPanels;\n'+shader.fragmentShader

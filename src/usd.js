@@ -38,6 +38,7 @@ const english={
   Accessoire:'Accessory',Poignee_passager:'Grab_handle',Porte_bagages:'Rear_rack',Supports_lateraux:'Side_racks',
   Feux:'Lights',Marche:'On',Arret:'Off',Fume:'Smoked',Clair:'Clear',Sans:'Off',Avec:'On',
   Retroviseurs:'Mirrors',
+  Guidon:'Handlebars',Gauche:'Left',Centre:'Straight',Droite:'Right',Reglage:'Custom',
   Sur_mesure:'Custom',Fermee:'Closed',Mi_ouverte:'Half_open',Ouverte:'Open',
 };
 const englishRoots=new WeakSet();
@@ -58,7 +59,7 @@ function rgb(hex,shade) {
     return shade*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
   });
 }
-const jointSets={left:'Porte_gauche',right:'Porte_droite',lid:'Trappe'};
+const jointSets={left:'Porte_gauche',right:'Porte_droite',lid:'Trappe',steer:'Guidon'};
 const shadeSets={
   body:'Panneaux',seat:'Selle',frame:'Chassis',logo:'Logo',inner:'Interieur',
   loop:'Languette',bands:'Sangles_avant',ribbon:'Sangle_cargo',tray:'Couleur_du_plateau',
@@ -168,7 +169,8 @@ function writeMaterial(root, library, state, m, index) {
   for (const hex of colors) {
     const name=swatches[hex] || 'Sur_mesure';
     const selection=variant(root,setName,name,current===hex);
-    const shade=m.zone==='frame'?(hex==='ffffff'?.58:hex==='a8a8a8'?.81:1):m.shade;
+    const shade=m.zone==='frame'?(hex==='ffffff'?.58:hex==='a8a8a8'?.81:1):
+      m.thread?(Math.max(...rgb(hex,1))>.31?.635:2.55):m.shade;
     attr(selectedSurface(selection),'inputs:diffuseColor','color3f',rgb(hex,shade));
   }
 }
@@ -206,7 +208,8 @@ export function buildUSDZ({state,pivots,materials,meshes,images,locale='fr'}) {
     const pivot=child(root,name);
     attr(pivot,'xformOpOrder','token[]',['xformOp:transform'],true);
     for(const {percent,transform} of poses) {
-      const mode=percent===100?'Ouverte':percent===0?'Fermee':percent===50?'Mi_ouverte':`Ouverte_a_${percent}_pour_cent`;
+      const mode=key==='steer'?({0:'Gauche',50:'Centre',100:'Droite'})[percent]||'Reglage':
+        percent===100?'Ouverte':percent===0?'Fermee':percent===50?'Mi_ouverte':`Ouverte_a_${percent}_pour_cent`;
       const selection=variant(root,jointSets[key],mode,percent===state[key]);
       attr(over(selection,name),'xformOp:transform','matrix4d',transform);
     }

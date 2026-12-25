@@ -17,9 +17,12 @@ const modes=()=>({
   orbit:['orbit',t('Libre','Free')],
   cockpit:['cockpit',t('Guidon','Cockpit')],
 });
-function route(active) {
+function route(active,cockpit=false) {
   const url=new URL(location.href);
-  if(active)url.searchParams.set('mode','ride');
+  if(active){
+    url.searchParams.set('mode','ride');
+    if(cockpit)url.searchParams.set('lens','cockpit');
+  }
   else studioLink(url);
   history.replaceState(null,'',url);
 }
@@ -54,7 +57,7 @@ export class RideUI {
     document.body.classList.remove('showcase','close-up');
     document.body.classList.add('riding','preparing');
     $('#ride-tools').hidden=false;
-    route(true);
+    route(true,!direct && isCockpit(s.detailKey));
     this.localise();
     if(direct)s.deferStudio=true;
     else if(keyboard)s.canvas.focus({preventScroll:true});

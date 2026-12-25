@@ -94,7 +94,8 @@ export function controls(bar,s) {
   const radial=(angle,z,offset)=>bar.at(0,0,z).turn(0,0,angle).turn(0,90).at(0,0,offset).scale(s,1,1);
   const switchBase=radial(60,-148.5,25.5);
   switchBase.scale(.96,1.23,1).disk('joint',11,3.9,.92,32);
-  const rocker=switchBase.at(0,0,3.32).turn(s>0?-14:15).scale(.931,1.25,1);
+  const hinge=switchBase.at(0,0,3.32);
+  const rocker=hinge.label(s>0?'Beam':'Start').turn(s>0?-14:15).scale(.931,1.25,1);
   rocker.turnPart(s>0?'lever':'red',[[-2,0],[-2,9.3],[1.57,9.64],[3.8,9.54],[4.62,9.2],
     [5.26,8.35],[5.41,7.67],[5.83,4.38],[5.93,0]],38);
   const slide=radial(4,s>0?-147:-151.64,26.6);
@@ -110,4 +111,5 @@ export function controls(bar,s) {
     bolt(lug.at(0,0,5.81),3.99,'gunmetal','cross');
   }
   thumbKey(bar,s);
+  return hinge;
 }

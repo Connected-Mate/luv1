@@ -1,6 +1,6 @@
 import {Studio} from './studio.js';
-import {availableZones, defaults, decode, encode, labels, openingAngles, update, visibleOpening, zones, swatches, cockpitViews, isCockpit} from './config.js';
-import {access, allLabel, angles, dimensions, equipment, paintOptions, quickColors, specifications} from './panels.js';
+import {availableZones, defaults, decode, encode, labels, openingAngles, update, visibleOpening, zones, swatches, closeViews, isCloseView, viewGroup} from './config.js';
+import {access, allLabel, angles, dimensions, equipment, paintOptions, quickColors, showSteering, specifications} from './panels.js';
 import {guides, markJoints, preview} from './annotations.js';
 import {Space} from './space.js';
 import {RideUI} from './trail/controls.js';
@@ -12,7 +12,7 @@ const {body}=document, drawer=$('#drawer'), content=$('#drawer-content'), choice
 const pins=$$('.pin'), overlay=$('#overlay'), modal=$('#modal');
 let studio, space, state=decode(location.hash), settled=state, tab='colors', zone='body', view='main';
 let group=0, revision=0, noteTimer=0, saveTimer=0, lastFocus, rideUI;
-const inCockpit=()=>isCockpit(studio?.detailKey);
+const inCloseView=()=>isCloseView(studio?.detailKey);
 
 const brand = $('.brand img');
 brand.onload = () => $('.brand').classList.add('loaded');
@@ -70,8 +70,9 @@ function drawChoices() {
   if (!drawer.hidden) return;
   choices.classList.toggle('enter',choices.dataset.kind!==tab);
   choices.dataset.kind=tab;
-  choices.innerHTML=tab==='colors'?quickColors(state,zone):tab==='open'?access(state):studio?.photo ? space.poseControls() : angles(view,inCockpit());
+  choices.innerHTML=tab==='colors'?quickColors(state,zone):tab==='open'?access(state):studio?.photo ? space.poseControls() : angles(view,viewGroup(studio?.detailKey),state);
   if (tab==='views' && studio?.config && !studio.photo && !studio.immersive) {
+    showSteering(choices,state.steer,studio.detailKey==='cockpit');
     for (const btn of $$('[data-view]')) preview(studio,btn.firstChild,btn.dataset.view);
     studio.request();
   }
@@ -86,7 +87,10 @@ function drawPanel(resetScroll=false) {
   const scroll=resetScroll?0:content.scrollTop;
   const active=document.activeElement;
   if (mode==='gear' && !resetScroll) group=Number(content.querySelector('details[open]')?.dataset.group ?? -1);
-  if (mode==='gear') content.innerHTML=equipment(state,group);
+  if (mode==='gear') {
+    content.innerHTML=equipment(state,group);
+    showSteering(content,state.steer,true);
+  }
   if (mode==='palette') content.innerHTML=paintOptions(state,zone);
   if (mode==='specs') {
     const expanded=resetScroll?null:$$('#drawer details').map(d=>d.open);
@@ -98,7 +102,7 @@ function drawPanel(resetScroll=false) {
 }
 function panel(mode) {
   if (mode===body.dataset.drawer) mode=null;
-  if(inCockpit())leaveCockpit();
+  if(inCloseView())leaveCloseView();
   if(mode!=='palette' && studio?.detailKey)studio.inspect(null,state);
   tooltip(null);
   if (!mode) {
@@ -119,7 +123,7 @@ function panel(mode) {
   studio?.request();
 }
 function selectTab(name) {
-  if(inCockpit()&&(name!=='views'||studio.photo))leaveCockpit();
+  if(inCloseView()&&(name!=='views'||studio.photo))leaveCloseView();
   if (name==='gear') {panel('gear');return;}
   tab=name;
   if (!drawer.hidden) panel(null);
@@ -159,36 +163,40 @@ function viewLink(key) {
   else url.searchParams.delete('view');
   if(url.href!==location.href)history.replaceState(null,'',url);
 }
-function cockpit(key,direct=false) {
-  if(!studio?.config || studio.photo || studio.immersive || !isCockpit(key))return;
+function focusPart(key,direct=false) {
+  if(!studio?.config || studio.photo || studio.immersive || !isCloseView(key))return;
   if(!drawer.hidden)panel(null);
   tooltip(null);
-  const changeStrip=!inCockpit();
+  const changeStrip=viewGroup(key)!==viewGroup(studio.detailKey);
   tab='views';view=key;
   studio.inspect(key,state,direct);
   viewLink(key);
   if(changeStrip)drawChoices();
-  else for(const b of $$('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
-  $('#a11y').textContent=term(cockpitViews[key][0]);
+  else {
+    for(const b of $$('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
+    showSteering(choices,state.steer,key==='cockpit');
+  }
+  $('#a11y').textContent=term(closeViews[key][0]);
 }
-function leaveCockpit() {
+function leaveCloseView() {
   studio.inspect(null,state);
   view='main';viewLink(null);
 }
 function resetView() {
-  const wasDriving=inCockpit();
-  if(wasDriving)leaveCockpit();
+  const wasInspecting=inCloseView();
+  if(wasInspecting)leaveCloseView();
   if(studio?.detailKey) {
     studio.inspect(null,state);
     detailButton(true,false);
   }
   view='main'; studio?.view(view);
-  if(wasDriving)drawChoices();
+  if(wasInspecting)drawChoices();
   for(const button of $$('[data-view]'))button.setAttribute('aria-pressed',button.dataset.view===view);
 }
 function direct(key, value) {
   state=update(state,{[key]:value});
   settled=state;
+  studio.config=state;
   studio.target[key]=value;
   studio.current[key]=value;
   studio.vehicle.pose(studio.current);
@@ -197,6 +205,13 @@ function direct(key, value) {
   studio.request();
   space?.invalidate();
   save(true);
+}
+
+function steer(value){
+  if(body.dataset.busy==='true')configure({steer:value},{quiet:true});
+  else direct('steer',value);
+  showSteering(choices,value,studio.detailKey==='cockpit');
+  showSteering(content,value,true);
 }
 
 function save(defer=false) {
@@ -215,7 +230,7 @@ async function configure(changes, {quiet=false, fromLink=false}={}) {
   const stamp=++revision;
   state=update(state,changes);
   if (!availableZones(state).includes(zone)) zone=availableZones(state)[0];
-  if(studio.detailKey&&!inCockpit())studio.inspect(zone,state);
+  if(studio.detailKey&&!inCloseView())studio.inspect(zone,state);
   space?.invalidate();
   if (!quiet) {
     drawChoices();
@@ -232,7 +247,7 @@ async function configure(changes, {quiet=false, fromLink=false}={}) {
     if (first || fromLink) {
       const joint=visibleOpening(state);
       const requested=new URL(location.href).searchParams.get('view');
-      if(isCockpit(requested))cockpit(requested,first);
+      if(isCloseView(requested))focusPart(requested,first);
       else if (joint) reveal(joint,first);
       else if (!first && !studio.photo && !studio.immersive) resetView();
     }
@@ -292,7 +307,8 @@ function pickZone(key, expand=false) {
   else {drawChoices();drawPanel();}
 }
 function tap(key) {
-  if (isCockpit(key))cockpit(key);
+  if (isCloseView(key))focusPart(key);
+  else if(key==='light'||key==='ride')action(key);
   else if (key in labels) toggle(key);
   else if (key in zones && !studio.photo && !studio.immersive) {
     pickZone(key);
@@ -301,7 +317,10 @@ function tap(key) {
 }
 function hint(key,x,y) {
   if (body.classList.contains('showcase'))return;
-  if (isCockpit(key))tooltip(term(cockpitViews[key][0]),x,y);
+  if (isCloseView(key))tooltip(term(closeViews[key][0]),x,y);
+  else if(key==='ride')tooltip(t('Démarrer la balade','Start ride'),x,y);
+  else if(key==='light')tooltip(state.light?t('Éteindre les feux','Turn lights off'):t('Allumer les feux','Turn lights on'),x,y);
+  else if(key==='pullLeft'||key==='pullRight')tooltip(t('Maintenir pour freiner','Hold to brake'),x,y);
   else if (key in labels) tooltip(hingeText(labels[key],state[key]!==100),x,y);
   else if (key in zones && !studio.photo) tooltip(t('Couleur','Colour')+' · '+term(zones[key]),x,y);
   else tooltip(null);
@@ -313,14 +332,18 @@ for (const pin of pins) {
 function action(name,el) {
   switch(name) {
     case 'retry': location.reload(); break;
-    case 'cockpit':cockpit('cockpit');break;
-    case 'all-views':
-      leaveCockpit();drawChoices();
-      $('[data-view="cockpit"]')?.focus({preventScroll:true});
+    case 'cockpit':focusPart('cockpit');break;
+    case 'all-views': {
+      const previous=viewGroup(studio.detailKey);
+      leaveCloseView();drawChoices();
+      $('[data-view="'+previous+'"]')?.focus({preventScroll:true});
       break;
+    }
     case 'ride':save();rideUI.start();break;
+    case 'light':configure({light:1-state.light});break;
+    case 'straight':configure({steer:50});break;
     case 'place': case 'share':
-      if(name==='place' && inCockpit()) {leaveCockpit();drawChoices();}
+      if(name==='place' && inCloseView()) {leaveCloseView();drawChoices();}
       save(); space?.action(name,el);
       break;
     case 'palette': panel('palette');break;
@@ -356,7 +379,7 @@ document.addEventListener('click', e=>{
   else if (joint) toggle(joint,!button.classList.contains('pin'));
   else if (act) action(act,button);
   else if (tone) configure({[zone]:tone});
-  else if (isCockpit(angle))cockpit(angle);
+  else if (isCloseView(angle))focusPart(angle);
   else if (angle) {
     view=angle; studio.view(view);
     for (const b of $$('[data-view]')) b.setAttribute('aria-pressed',b.dataset.view===view);
@@ -384,6 +407,7 @@ choices.addEventListener('pointerdown',showHinge);
 choices.addEventListener('keydown',showHinge);
 document.addEventListener('input',e=>{
   const el=e.target;
+  if(el.hasAttribute('data-steer'))steer(el.valueAsNumber);
   if (el.dataset.pose) space.changePose(el);
   const key=el.dataset.range;
   if (key) {
@@ -410,6 +434,7 @@ document.addEventListener('input',e=>{
   }
 });
 document.addEventListener('change',e=>{
+  if(e.target.hasAttribute('data-steer'))save();
   if (e.target.dataset.range || e.target.id==='picker' || e.target.id==='hex') save();
   if (e.target.id==='hex') e.target.value='#'+state[zone];
 });
@@ -455,6 +480,7 @@ function start() {
     return;
   }
   studio.ontap=tap;
+  studio.onsteer=steer;
   studio.onhome=resetView;
   studio.onhint=hint;
   studio.onorbit=()=>{
