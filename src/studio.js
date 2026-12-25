@@ -177,7 +177,10 @@ export class Studio {
     const elevated = Math.sin(el);
     const extentY = (high ? 1.58 : 1.36) + .11 * (1-side) + .0013 * lid;
     const extentX = 2.24 + Math.max(left,right) * .001;
-    const fit = Math.max(extentY/Math.max(a.height,1), extentX/Math.max(a.width,1));
+    // On a photograph, only the user's pose controls may change scale.
+    // The automatic studio framing would otherwise move both tyre contacts.
+    const fit = this.photo ? Math.max(1.38/h,2.24/w)
+      : Math.max(extentY/Math.max(a.height,1), extentX/Math.max(a.width,1));
     const dist = (fit * h) / (2 * Math.tan(radians(camera.fov*.5)));
     const look = new Vector3(-.045, (high ? .71 : .62) + .00035*lid, .0011*(left-right));
     if (this.photo) look.set(0,.63,0);

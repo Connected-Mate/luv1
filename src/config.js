@@ -15,6 +15,11 @@ export const zones = {
   basketLogo: 'Logo du panier', luggage: 'Bagagerie',
 };
 export const labels = {left: 'Porte gauche', right: 'Porte droite', lid: 'Trappe supérieure'};
+export const openingAngles = {left:[13,20],right:[-165,20],lid:[-39,42]};
+export function visibleOpening(c) {
+  if (c.right>c.left) return 'right';
+  return c.left ? 'left' : c.lid ? 'lid' : null;
+}
 export const views = {
   main: ['Trois quarts', -29, 10], left: ['Gauche', 0, 5], front: ['Avant', -90, 7],
   right: ['Droite', -180, 5], rear: ['Arrière', 90, 7], top: ['Dessus', 0, 89.9],

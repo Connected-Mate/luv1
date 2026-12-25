@@ -29,7 +29,8 @@ export async function startPlacement(studio,ui) {
     anchor.visible=true; anchor.position.set(0,0,0); anchor.rotation.set(0,0,0);
     renderer.shadowMap.needsUpdate=true;
     tools.hidden=true;tools.replaceChildren();
-    document.body.classList.remove('immersive','scanning');
+    document.body.classList.remove('immersive','scanning','clean');
+    overlay.querySelector('#xr-quiet').textContent='Masquer';
     studio.immersive=false;studio.w=null;
     if (!document.getElementById('drawer').hidden) ui.panel(null);
     ui.selectTab('colors');

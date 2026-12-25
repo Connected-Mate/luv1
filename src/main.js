@@ -1,5 +1,5 @@
 import {Studio} from './studio.js';
-import {availableZones, defaults, decode, encode, labels, update, zones, swatches} from './config.js';
+import {availableZones, defaults, decode, encode, labels, openingAngles, update, visibleOpening, zones, swatches} from './config.js';
 import {access, angles, dimensions, equipment, paintOptions, quickColors, specifications} from './panels.js';
 import {guides, markJoints, preview} from './annotations.js';
 import {Space} from './space.js';
@@ -118,7 +118,7 @@ function save(defer=false) {
   const hash=encode(state);
   if (hash!==location.hash) history.replaceState(null,'',location.pathname+location.search+hash);
 }
-async function configure(changes, {quiet=false}={}) {
+async function configure(changes, {quiet=false, fromLink=false}={}) {
   if (!studio) return;
   const first=!studio.config;
   const stamp=++revision;
@@ -136,6 +136,11 @@ async function configure(changes, {quiet=false}={}) {
     if (!ok || stamp!==revision) return;
     settled=state;
     save(quiet);
+    if (first || fromLink) {
+      const joint=visibleOpening(state);
+      if (joint) reveal(joint,first);
+      else if (!first && !studio.photo && !studio.immersive) resetView();
+    }
     if (first) {
       body.dataset.ready='true';
       delete body.dataset.error;
@@ -161,13 +166,13 @@ async function configure(changes, {quiet=false}={}) {
     }
   }
 }
-function reveal(key) {
+function reveal(key, immediate=false) {
   if (studio.photo || studio.immersive) return;
   const a=studio.current.az;
-  const aim=key==='left'? 13:key==='right'?-165:-39;
-  const el=key==='lid'? 42:20;
+  const [aim,el]=openingAngles[key];
   const delta=aim*Math.PI/180-a;
   Object.assign(studio.target,{az:a+Math.atan2(Math.sin(delta),Math.cos(delta)),el:el*Math.PI/180,zoom:1,px:0,py:0});
+  if (immediate) Object.assign(studio.current,studio.target);
   view='';
   studio.request();
 }
@@ -298,7 +303,7 @@ modal.addEventListener('click',e=>{
   const r=modal.getBoundingClientRect();
   if (e.clientX<r.left || e.clientY<r.top || e.clientX>r.right || e.clientY>r.bottom) modal.close();
 });
-window.addEventListener('hashchange',()=>configure(decode(location.hash)));
+window.addEventListener('hashchange',()=>configure(decode(location.hash),{fromLink:true}));
 new ResizeObserver(()=>{
   if (!drawer.hidden) body.style.setProperty('--sheet',drawer.offsetHeight+'px');
 }).observe(drawer);

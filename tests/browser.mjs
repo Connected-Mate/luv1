@@ -100,6 +100,10 @@ test('WebXR simulé, déplacement, personnalisation, refus caméra et photo loca
   await page.evaluate(()=>window.floorDetected=true);
   await click('#place-now');
   await click('[data-act=toggle-all]');
+  await click('#xr-quiet');
+  assert.ok(await page.locator('#bottom').isHidden());
+  assert.ok(await page.locator('#space-tools').isHidden());
+  await click('#xr-quiet');
   await page.locator('#turn input').fill('-150');
   await click('[data-tab=colors]');
   await click('[data-tone="39495b"]');
@@ -126,4 +130,47 @@ test('WebXR simulé, déplacement, personnalisation, refus caméra et photo loca
   assert.equal(png.toString('ascii',1,4),'PNG');
   await click('#exit-space');
   assert.ok(await page.locator('#place-button').isVisible());
+});
+
+test('Les roues restent en place sur une photo après ouverture ou changement de pare-brise',async t=>{
+  const {page,click}=await visit(t);
+  const blank=await page.evaluate(()=>{
+    const canvas=document.createElement('canvas'), ctx=canvas.getContext('2d');
+    ctx.fillStyle='#eee';ctx.fillRect(0,0,canvas.width,canvas.height);
+    return canvas.toDataURL().split(',')[1];
+  });
+  await click('#place-button');
+  await page.setInputFiles('#photo-input',{name:'sol.png',mimeType:'image/png',buffer:Buffer.from(blank,'base64')});
+  await page.locator('[data-pose=az]').waitFor();
+  async function contacts() {
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const view=await download(page,'#space-tools [data-act=save]');
+    return page.evaluate(async png=>{
+      const bitmap=await createImageBitmap(await (await fetch('data:image/png;base64,'+png)).blob());
+      const {width:w,height:h}=bitmap;
+      const canvas=document.createElement('canvas'), g=canvas.getContext('2d');
+      canvas.width=w;canvas.height=h;
+      g.drawImage(bitmap,0,0);
+      const {data}=g.getImageData(0,0,w,h);
+      bitmap.close();
+      return [0,1].map(side=>{
+        for(let y=h-1;y>=0;y--) {
+          for(let x=side*w/2;x<(side+1)*w/2;x++) {
+            if(data[4*(y*w+x)]<40) return [x,y];
+          }
+        }
+        return null;
+      });
+    },view.toString('base64'));
+  }
+  const original=await contacts();
+  assert.ok(original.every(Boolean));
+  await click('[data-tab=gear]');
+  await click('[data-group="1"] summary');
+  await click('[data-key=shield][data-value="9"]');
+  await click('#drawer .close');
+  assert.deepEqual(await contacts(),original);
+  await click('[data-tab=open]');
+  await click('[data-act=toggle-all]');
+  assert.deepEqual(await contacts(),original);
 });

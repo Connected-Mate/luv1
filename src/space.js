@@ -89,7 +89,7 @@ export class Space {
       ${button('photo','Essayer sur une photo',apple||this.xr?'secondary':'primary')}
       <div id="download"><button disabled class="quiet">Création de l’USDZ…</button></div>
       ${mobile() && !this.xr && !apple?button('copy','Copier le lien','quiet'):''}`);
-    if (!qr) { preview(this.studio,$('dialog .thumb'),'main'); this.studio.request(); }
+    if (!qr) { preview(this.studio,$('dialog .thumb'),'current'); this.studio.request(); }
     const area=$('#download'), ar=$('#apple');
     try {
       const file=await this.prepare();
@@ -125,7 +125,7 @@ export class Space {
       ${button('save','Enregistrer la vue','quiet')}`);
     $('#permalink').value=location.href;
     $('#permalink').onfocus=e=>e.target.select();
-    preview(this.studio,$('dialog .thumb'),'main');
+    preview(this.studio,$('dialog .thumb'),'current');
     this.studio.request();
   }
   async copy(el) {
@@ -230,7 +230,8 @@ export class Space {
         break;
       case 'photo':$('#photo-input').click();break;
       case 'save':this.save();break;
-      case 'clean':
+      case 'xr-quiet': case 'clean':
+        if (!$('#drawer').hidden) this.ui.panel(null);
         el.textContent=document.body.classList.toggle('clean')?'Réglages':'Masquer';
         break;
       case 'exit-space':this.exit();break;

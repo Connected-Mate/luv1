@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {availableZones, defaults, decode, encode, finishes, parts, settings, update, zones} from '../src/config.js';
+import {availableZones, defaults, decode, encode, finishes, parts, settings, update, visibleOpening, zones} from '../src/config.js';
 import {assetURL} from '../src/sources.js';
 
 test('Liens compacts avec teintes libres et ouvertures partielles',()=>{
@@ -23,6 +23,13 @@ test('Les liens inconnus et valeurs hors limites sont ignorés',()=>{
     assert.deepEqual(decode(bad),defaults,bad);
   }
   assert.deepEqual(decode('#v1.01..u1'),update(defaults,{body:'a8acad',left:1}));
+});
+
+test('Un lien ouvert présente le côté utile du coffre',()=>{
+  assert.equal(visibleOpening(defaults),null);
+  assert.equal(visibleOpening(decode('#v1.u2s.v2s.w2s')),'left');
+  assert.equal(visibleOpening(decode('#v1.u1.v2s')),'right');
+  assert.equal(visibleOpening(decode('#v1.w2s')),'lid');
 });
 
 test('Le changement de panneaux retire les pièces incompatibles',()=>{

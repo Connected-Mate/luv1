@@ -1,5 +1,5 @@
 import {PerspectiveCamera, Vector3} from 'three';
-import {views, labels} from './config.js';
+import {views, labels, openingAngles, visibleOpening} from './config.js';
 import {cm} from './panels.js';
 
 export function markJoints(studio, buttons, enabled) {
@@ -59,13 +59,15 @@ export function preview(studio, canvas, name) {
   const {renderer:r,scene} = studio;
   if (studio.immersive) return;
   const target=canvas.getContext('2d');
-  const w=Math.min(r.domElement.width,canvas.width), h=Math.min(r.domElement.height,canvas.height);
+  const scale=Math.min(1,r.domElement.width/canvas.width,r.domElement.height/canvas.height);
+  const w=Math.floor(canvas.width*scale), h=Math.floor(canvas.height*scale);
   const c=new PerspectiveCamera(22,w/h,.05,30);
-  const [,a,e] = views[name];
+  const joint=name==='current'?visibleOpening(studio.config):null;
+  const [a,e] = joint?openingAngles[joint]:(views[name]||views.main).slice(1);
   const az=a*Math.PI/180, el=e*Math.PI/180;
   const look = new Vector3(-.04,name==='top'? .5 : .615,0);
   c.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el))
-    .multiplyScalar(name==='top'?3.74:4.14).add(look);
+    .multiplyScalar(name==='top'?3.74:joint?4.65:studio.config.shield===9?4.3:4.14).add(look);
   c.lookAt(look);
   const d=r.getPixelRatio();
   r.setViewport(0,0,w/d,h/d); r.setScissor(0,0,w/d,h/d); r.setScissorTest(true);
