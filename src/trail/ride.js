@@ -7,47 +7,71 @@ import {runningGear} from './machine.js';
 import {Optics} from './optics.js';
 import {rearView} from './mirrors.js';
 import {spray} from './spray.js';
+import {roadSpray} from '../city/sheen.js';
 import {Director} from './director.js';
 import {Foley} from './foley.js';
-import {PROJECTION} from './projection.js';
+import {PROJECTION,REFLECTED} from './projection.js';
+import {paris} from '../city/world.js';
 
-export async function makeRide(studio,signal) {
+export async function makeRide(studio,signal,zone='forest') {
   const {renderer}=studio;
-  const world=await landscape(renderer,signal);
+  const world=await (zone==='paris'?paris:landscape)(renderer,signal,studio.config.tyres===10);
   if(signal?.aborted){world.dispose();return;}
-  return new Ride(studio,world);
+  const ride=new Ride(studio,world);
+  const previous=renderer.getRenderTarget();
+  // Compile for the linear intermediate buffer actually used by Optics.
+  // Restore the target synchronously so a cancelled start can return to
+  // the studio even while the GPU is still linking the ride programs.
+  let queue;
+  try {
+    try {
+      renderer.setRenderTarget(ride.optics.target);
+      queue=renderer.compileAsync(ride.scene,ride.camera);
+    } finally {renderer.setRenderTarget(previous);}
+    await queue;
+    if(signal?.aborted){ride.dispose();return;}
+    return ride;
+  } catch(error) {
+    ride.dispose();throw error;
+  }
 }
 
 class Ride {
   constructor(studio,world) {
     this.studio=studio;
     this.world=world;
+    this.zone=world.city?'paris':'forest';
     this.scene=new Scene();
     this.scene.environment=world.environment.texture;
-    this.scene.environmentIntensity=.89;
-    this.camera=new PerspectiveCamera(28,1,.04,85);
-    this.sky=skyDome(world.uniforms);
+    this.scene.environmentIntensity=.668;
+    this.camera=new PerspectiveCamera(28,1,.04,world.city?340:85);
+    this.sky=world.sky||skyDome(world.uniforms);
     this.bike=runningGear(studio,world);
     this.lcd=this.bike.root.getObjectByName('Instrument_lcd');
     this.dialPoint=new Vector3();
-    this.rearView=rearView(this.bike);
-    this.terrain=terrain(world.uniforms);
-    this.forest=grove(world);
-    this.optics=new Optics(studio.renderer,world.uniforms);
-    this.spray=spray(world.uniforms);
-    this.scene.add(this.sky,this.terrain.road,...this.forest.objects,...this.spray.objects,this.bike.root);
-    const key=this.key=new DirectionalLight(0xffe6c1,2.4);
+    this.rearView=rearView(this.bike,world,studio.renderer);
+    this.terrain=world.terrain||terrain(world.uniforms,studio.renderer);
+    this.scenery=world.scenery||grove(world,studio.renderer);
+    this.optics=new Optics(studio.renderer,world.uniforms,world.light);
+    this.spray=(world.city?roadSpray:spray)(world.uniforms,this.optics.uniforms.screen);
+    this.scene.add(this.sky,this.terrain.road,...this.scenery.objects,...this.spray.objects,this.bike.root);
+    const key=this.key=new DirectionalLight(0xffdeb1,6.65);
     key.position.copy(world.uniforms.sun.value).multiplyScalar(5);
+    key.position.y+=.6;
     key.castShadow=true;key.shadow.mapSize.set(1024,1024);
     key.shadow.camera.layers.set(PROJECTION);
     key.shadow.radius=4;key.shadow.bias=-.00038;key.shadow.normalBias=.0023;
     Object.assign(key.shadow.camera,{left:-1.6,right:1.6,bottom:-1.6,top:1.6,near:.1,far:10});
     key.target.position.y=.6;
-    const fill=new DirectionalLight(0xd7e9ff,1.26);
+    const fill=new DirectionalLight(0xd7e9ff,1.05);
     fill.position.set(-2.8,4,2.7);
-    this.scene.add(key,key.target,fill,new HemisphereLight(0xc9d8e6,0xc3a17b,.41));
+    const skyLight=new HemisphereLight(0xc9d8e6,0xc3a17b,.41);
+    // Keep an identical light layout in the reflected camera. Otherwise
+    // the driver recompiles every tree and ground shader for the water.
+    for(const light of [key,fill,skyLight])light.layers.enable(REFLECTED);
+    this.scene.add(key,key.target,fill,skyLight);
     this.time=0;this.playing=true;this.speed=1;this.quality=1;
-    this.director=new Director();
+    this.director=new Director(world.city);
     this.foley=new Foley();
     this.tall=studio.config.shield===9;
     this.luggage=studio.config.extra>=39 || !!studio.config.rack;
@@ -81,26 +105,31 @@ class Ride {
   }
   frameCamera(pose,dt){
     const c=this.camera,w=this.w,h=this.h;
+    const city=this.world.city;
     const shot=this.director.tick(this.time,dt);
     const r=shot.rider,dial=shot.dial;
-    const az=shot.az+pose.yaw+r*pose.steer*.35,el=shot.el+r*pose.pitch*.3;
+    const phone=this.studio.config.phone===2;
+    const az=shot.az+pose.yaw+r*pose.steer*.35+(phone?.293*dial:0);
+    const el=shot.el+r*pose.pitch*.3;
     const extra=this.tall?clamp(2-shot.zoom):0;
     // On a phone prioritise the instrument and both switch blocks. Keep
     // the horizon above them and let the very ends of the grips run offscreen.
     const portrait=1-smooth(.46,1.42,w/h);
     const shoulder=.598+.14*portrait;
-    const dist=mix(3.82,shoulder,r);
-    const across=1.69+.8*Math.sqrt(Math.abs(Math.cos(shot.az)));
+    const dist=mix(city?3.71:3.82,shoulder,r);
+    const across=1.688+.8*Math.sqrt(Math.hypot(Math.cos(shot.az),.131));
     const rise=Math.sin(el)**2;
     // At either end of the orbit the nearest tyre projects lower. Leave
     // room below the contact patch for the playback bar on short displays.
     const compact=w>h?clamp((565-h)/270):0;
     const wide=1-smooth(1.11,2.08,shot.zoom);
     const along=Math.sin(shot.az)**2*wide;
-    const margin=(this.luggage?.13:0)+.085*smooth(1,1.12,shot.zoom)*wide;
-    const range=Math.max((across+.07*extra+margin)*h/w,2.05+.28*extra+.92*rise+.31*compact+.16*along);
-    const field=Math.max(2.04*shoulder,2*(1.122-.346*portrait)*h/w);
-    const framing=mix(range,field,r)*mix(1,.33+.115*portrait,dial);
+    const margin=(this.luggage?.13:0)+.086*smooth(.949,1.24,shot.zoom)*wide;
+    const span=(across+.07*extra+margin)*h/w,vertical=2.05+.28*extra+.92*rise+.31*compact+.16*along;
+    const range=.5*(span+vertical+Math.hypot(span-vertical,.116));
+    const extraRoom=city?1+.105*smooth(.018,.22,Math.abs(pose.lean))*(1-dial):1;
+    const field=extraRoom*Math.max(2.04*shoulder,2*(1.122-.346*portrait)*h/w);
+    const framing=mix(range,field,r)*mix(1,.312+.109*portrait,dial);
     c.fov=2*Math.atan(framing/(2*dist*shot.zoom))*180/Math.PI;
     const low=.113*along+compact*(.034+.032*wide);
     const p=this.look.set(shot.x,shot.y+extra*.11+pose.heave*.55-low+.058*r*portrait,r*pose.lean*.94);
@@ -110,13 +139,22 @@ class Ride {
     if(dial&&this.lcd)p.lerp(this.displayPosition(),dial);
     c.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)).multiplyScalar(dist).add(p);
     c.lookAt(p);
-    if(r)c.rotateZ(-.32*r*pose.lean);
+    if(r) {
+      c.rotateZ((city?.47:-.32)*r*pose.lean);
+      if(city){
+        const view=r-dial;
+        c.rotateX((.113+.043*portrait)*view);
+        c.rotateY(1.15*view*pose.steer);
+      }
+    }
     // At riding distance keep the path in focus as well as the bars.
-    this.optics.uniforms.aperture.value=mix(.0115,.00175,r)+.0065*dial;
+    const opening=city?mix(.00305,.0072,smooth(.74,1.104,shot.zoom)):.0115;
+    this.optics.uniforms.aperture.value=mix(opening,.00175,r)+.0065*dial;
     c.updateProjectionMatrix();c.updateMatrixWorld();
   }
   render(timestamp) {
     if(document.hidden)return;
+    const first=this.last===undefined;
     const dt=this.last?clamp((timestamp-this.last)/1000,0,.079):0;
     if(this.playing&&!this.suspended) {
       this.time+=dt*this.speed;
@@ -134,6 +172,10 @@ class Ride {
     this.fit();
     if(!this.w || !this.h)return;
     this.draw(this.suspended?0:dt);
+    // On a cold mobile GPU, uploading the first tile can occupy several
+    // animation frames. Start the clock when it is on screen so the
+    // second frame does not jump half a metre down the track.
+    if(first)this.last=Math.max(timestamp,performance.now()-8);
     if(!this.suspended && (this.playing||this.director.from))this.studio.request();
   }
   capture(output,thumbnail=false) {
@@ -151,35 +193,45 @@ class Ride {
     const {renderer,canvas}=this.studio;
     const d=SPEED*this.time,pose=this.world.track.pose(d);
     const u=this.world.uniforms;
-    u.distanceRun.value=wrap(d);
-    u.worldOffset.value.set(-u.distanceRun.value,lane(-u.distanceRun.value));
-    u.axle.value.set(pose.frontX,pose.rearX);
-    u.elapsed.value=this.time;
+    this.motion=pose;
     this.spray.shutter.value=this.playing?this.speed:0;
-    u.wetness.value.set(pose.wetFront,pose.wetRear);
+    if(this.world.city) {
+      this.world.advance(this,pose);
+      this.optics.motion=pose;
+    }else{
+      u.distanceRun.value=wrap(d);
+      u.worldOffset.value.set(-u.distanceRun.value,lane(-u.distanceRun.value));
+      u.contactY.value.set(pose.front,pose.rear);
+      u.elapsed.value=this.time%30;
+      u.wetness.value.set(pose.wetFront,pose.wetRear);
+      u.moisture.value.set(pose.filmFront,pose.filmRear);
+    }
+    this.optics.uniforms.screen.value.set(canvas.width,canvas.height);
     this.bike.move(pose,d);
     this.frameCamera(pose,dt);
     const {rider,dial}=this.director.current;
-    this.rearView?.render(this,pose,rider-dial);
-    this.forest.cull(this.camera);
+    this.rearView?.render(this,rider-dial);
     this.foley.update(this);
     renderer.toneMappingExposure=1.1;
     renderer.shadowMap.needsUpdate=true;
-    this.terrain.reflect(renderer,this.scene,this.camera,canvas.width,canvas.height);
+    this.terrain.reflect(renderer,this.scene,this.camera,canvas.width,canvas.height,this.scenery);
+    this.scenery.cull(this.camera);
     this.optics.shoot(renderer,this.scene,this.camera,this.camera.position.distanceTo(this.look),d,this.playing?this.speed:0,this.bike);
   }
   dispose(){
     const s=this.studio;
-    s.ride=null;s.w=null;
-    s.renderer.toneMappingExposure=this.exposure;
-    s.renderer.shadowMap.needsUpdate=true;
+    if(s.ride===this){
+      s.ride=null;s.w=null;
+      s.renderer.toneMappingExposure=this.exposure;
+      s.renderer.shadowMap.needsUpdate=true;
+      s.request();
+    }
     this.sky.geometry.dispose();this.sky.material.dispose();
     this.rearView?.dispose();
     this.key.shadow.dispose();this.world.dispose();
-    this.forest.dispose();this.bike.dispose();this.terrain.dispose();this.optics.dispose();
-    this.spray.dispose();
+    this.scenery.dispose();this.bike.dispose();this.terrain.dispose();this.optics.dispose();
+    this.spray?.dispose();
     this.foley.dispose();
-    s.request();
   }
 }
 const UP=new Vector3(0,1,0);

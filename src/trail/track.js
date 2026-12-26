@@ -1,7 +1,13 @@
 // Distances in metres. The camera travels towards -X. The tyre surfaces and
 // particles stay local to the tracked bike, even on an indefinitely long ride.
 export const LENGTH=96, WIDTH=4.5, NX=4096, NZ=192, PITCH=LENGTH/NX;
-export const FRONT=-.76145, REAR=.75955, SPEED=6.4, TAU=2*Math.PI;
+export const FRONT=-.76135, REAR=.75925, SPEED=6.4, TAU=2*Math.PI;
+// Lay five equal sections of woodland around a circle. X measures distance
+// on the reference arc, Z the signed displacement towards the centre.
+export const RADIUS=5*LENGTH/TAU;
+// Compacted clay under each tyre. The second follows the depression already
+// made by the first, even where that depression is hidden under water.
+export const TRENCH=.017, FIRST_PASS=.64;
 const {floor,min,max,cos,sin,abs}=Math;
 export const clamp=(n,lo=0,hi=1)=>max(lo,min(hi,n));
 export const mix=(a,b,u)=>a+(b-a)*u;
@@ -21,11 +27,23 @@ export function lane(x) {
   const a=TAU*x/LENGTH;
   return 1.15*sin(2*a)+.52*sin(3*a+.9)+.09*sin(6*a-.3);
 }
+export function trackOffset(x,along) {
+  const radius=RADIUS-lane(x+along);
+  return {x:radius*sin(along/RADIUS),z:RADIUS-lane(x)-radius*cos(along/RADIUS)};
+}
+export function atHub(x,delta) {
+  // Invert the horizontal projection for the small arc under each contact.
+  const s=RADIUS*Math.asin(delta/(RADIUS-lane(x+delta)));
+  return RADIUS*Math.asin(delta/(RADIUS-lane(x+s)));
+}
 export function hillside(x,z) {
   const a=TAU*x/LENGTH,r=abs(z);
   const hills=.34+.29*sin(3*a+.59*z)+.27*sin(a-.91*z)
     +.135*cos(7*a+.22*z)+.069*sin(14*a+.57*z);
-  return .088+smooth(1.48,5.3,r)*(.18+hills)
+  const relief=.083*cos(22*a-.72*z)+.042*sin(35*a+1.93*z)
+    +.024*sin(52*a-3.74*z)*cos(8*a+.91*z);
+  const bank=.32*smooth(1.48,6.12,r)+.68*smooth(3.71,6.95,r);
+  return .088+bank*(.18+hills)+smooth(2.84,5.63,r)*relief
     +smooth(4,17,r)*(.3+.59*sin(a+.36*z)+.52*cos(2*a-.18*z));
 }
 function noise(field,offset,u,v) {
@@ -81,26 +99,44 @@ export function makeTrack(scans) {
     }
     contact[i]=support-.011;
   }
+  // The pneumatic contact patch deforms over short ridges. A rounded
+  // footprint keeps the hub from inheriting the steps in the height scan.
+  const support=contact.slice();
+  for(let i=0;i<NX;i++){
+    let sum=0,weight=0;
+    for(let k=-9;k<=9;k++){
+      const w=Math.exp(-.053*k*k);
+      sum+=support[(i+k)&(NX-1)]*w;
+      weight+=w;
+    }
+    contact[i]=sum/weight;
+  }
   // Integrate the damped suspension once around the periodic path, then
   // record the settled response. This also makes pauses and slow motion exact.
-  let height=0,velocity=0;
+  const moisture=new Float32Array(NX);
+  let height=0,velocity=0,film=0;
   const dt=PITCH/SPEED;
   for(let i=NX*2-1;i>=0;i--){
     const j=i&(NX-1);
     velocity+=dt*((contact[j]-height)*950-41*velocity);
     height+=velocity*dt;
     suspension[j]=height;
+    // The thin film is picked up quickly and drains more slowly. Integrate
+    // it on the periodic path so scrubbing or pausing never resets the sheen.
+    const wet=smooth(.036,-.018,bed(j*PITCH));
+    film=mix(wet,film,Math.exp(-dt*(wet>film?14.1:1.04)));
+    moisture[j]=film;
   }
   const sample=(values,x)=>{
     const u=x/PITCH,i=floor(u);
     return mix(values[i&(NX-1)],values[(i+1)&(NX-1)],u-i);
   };
-  // Integrate the plan-view arc length. With a fixed forward component the
-  // tyre travels a little farther in a bend than it does on a straight.
+  // The actual route meanders across the reference arc. Integrate the path
+  // under the wheels, including the shorter inside and longer outside lines.
   const arc=new Float64Array(NX+1);
   for(let i=1;i<=NX;i++){
-    const dz=lane(-i*PITCH)-lane((1-i)*PITCH);
-    arc[i]=arc[i-1]+Math.hypot(PITCH,dz);
+    const p=trackOffset((1-i)*PITCH,-PITCH);
+    arc[i]=arc[i-1]+Math.hypot(p.x,p.z);
   }
   function travel(distance){
     const u=wrap(distance)/PITCH,i=floor(u);
@@ -115,15 +151,19 @@ export function makeTrack(scans) {
     },
     pose(distance) {
       const x=-wrap(distance);
-      const yaw=-Math.atan2(lane(x+REAR)-lane(x+FRONT),REAR-FRONT);
-      const frontX=FRONT*cos(yaw),rearX=REAR*cos(yaw),a=x+frontX,b=x+rearX;
-      const front=sample(contact,a),rear=sample(contact,b);
-      const f=sample(suspension,a),r=sample(suspension,b);
+      const p=trackOffset(x,FRONT),q=trackOffset(x,REAR);
+      const yaw=-Math.atan2(q.z-p.z,q.x-p.x);
+      const frontX=FRONT*cos(yaw),rearX=REAR*cos(yaw);
+      const a=x+atHub(x,frontX),b=x+atHub(x,rearX);
+      const front=sample(contact,a),rear=sample(contact,b)-TRENCH*FIRST_PASS;
+      const f=sample(suspension,a),r=sample(suspension,b)-TRENCH*FIRST_PASS;
       const pitch=Math.atan2(r-f,REAR-FRONT);
-      const curve=lane(x-1)+lane(x+1)-2*lane(x);
-      const lean=clamp(curve*SPEED*SPEED/9.81,-.105,.105);
-      const steer=-Math.atan2(lane(a+.1)-lane(a-.1),.2)-yaw;
+      const curve=trackOffset(x,1).z+trackOffset(x,-1).z;
+      const lean=.105*Math.tanh(curve*SPEED*SPEED/(.105*9.81));
+      const before=trackOffset(x,a-x-.1),after=trackOffset(x,a-x+.1);
+      const steer=-Math.atan2(after.z-before.z,after.x-before.x)-yaw;
       return {front,rear,frontX,rearX,pitch,yaw,lean,steer,heave:(f+r)*.5,
+        filmFront:sample(moisture,a),filmRear:sample(moisture,b),
         wetFront:smooth(.036,-.018,bed(a)),wetRear:smooth(.036,-.018,bed(b))};
     },
   };

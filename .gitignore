@@ -2,3 +2,5 @@ node_modules/
 .DS_Store
 *.usdz
 test-results/
+/LUV1-Paris-4K.png
+/LUV1-Foret-4K.png

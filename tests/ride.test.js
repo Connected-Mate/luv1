@@ -3,7 +3,7 @@ import test from 'node:test';
 import {readFile} from 'node:fs/promises';
 import {Director,presets} from '../src/trail/director.js';
 import {rideLink,restoreRide,studioLink} from '../src/trail/link.js';
-import {FRONT,REAR,LENGTH,NX,NZ,PITCH,SPEED,TAU,lane,makeTrack,smooth} from '../src/trail/track.js';
+import {FRONT,REAR,LENGTH,RADIUS,NX,NZ,PITCH,SPEED,TAU,atHub,lane,makeTrack,smooth,trackOffset} from '../src/trail/track.js';
 
 const bed=await readFile(new URL('../src/forest/bed.bin',import.meta.url));
 const track=makeTrack(bed);
@@ -25,6 +25,21 @@ test('Le relief et la suspension sont continus au raccord du chemin',()=>{
   for(const k of Object.keys(last))near(last[k],first[k],.00025);
 });
 
+test('La pellicule humide persiste après une flaque et évolue sans à-coup',()=>{
+  let retained=0,different=0,last=track.pose(-PITCH);
+  for(let i=0;i<NX;i++){
+    const pose=track.pose(i*PITCH);
+    for(const key of ['filmFront','filmRear']){
+      assert.ok(pose[key]>=0&&pose[key]<=1);
+      assert.ok(Math.abs(pose[key]-last[key])<.055);
+    }
+    if(pose.wetFront<.05&&pose.filmFront>.48)retained++;
+    if(Math.abs(pose.filmFront-pose.filmRear)>.23)different++;
+    last=pose;
+  }
+  assert.ok(retained>50&&different>50);
+});
+
 test('Chaque roue suit la terre et rencontre les flaques à son propre point de contact',()=>{
   let split=0,flooded=0,dry=0,totalBumps=0;
   let previous=track.pose(-PITCH);
@@ -35,8 +50,8 @@ test('Chaque roue suit la terre et rencontre les flaques à son propre point de 
     assert.ok(Math.abs(lean)<=.105 && Math.abs(yaw)<.31 && Math.abs(pitch)<.05);
     assert.ok(Math.abs(previous.heave-heave)<.0025);
     near((rearX-frontX)/Math.cos(yaw),REAR-FRONT);
-    near(wetFront,smooth(.036,-.018,track.bed(frontX-d)));
-    near(wetRear,smooth(.036,-.018,track.bed(rearX-d)));
+    near(wetFront,smooth(.036,-.018,track.bed(atHub(-d,frontX)-d)));
+    near(wetRear,smooth(.036,-.018,track.bed(atHub(-d,rearX)-d)));
     if(Math.abs(wetFront-wetRear)>.62)split++;
     if(wetFront>.72 && wetRear>.72)flooded++;
     if(wetFront<.05 && wetRear<.05)dry++;
@@ -50,11 +65,19 @@ test('La rotation tient compte des courbes et la direction suit la tangente de l
   assert.ok(track.travel(LENGTH)>LENGTH);
   near(track.travel(0),0);
   for(let i=0;i<NX;i+=4){
-    const d=i*PITCH,{yaw,steer,frontX}=track.pose(d);
-    const x=frontX-d;
-    near(yaw+steer,-Math.atan2(lane(x+.1)-lane(x-.1),.2));
+    const d=i*PITCH,{yaw,steer,frontX,rearX}=track.pose(d);
+    for(const horizontal of [frontX,rearX]){
+      const step=atHub(-d,horizontal),point=trackOffset(-d,step);
+      near(point.x,horizontal,1e-7);
+      near(Math.hypot(point.x,RADIUS-lane(-d)-point.z),RADIUS-lane(step-d));
+    }
+    const ahead=atHub(-d,frontX);
+    const tangent=trackOffset(ahead-d,.1),back=trackOffset(ahead-d,-.1);
+    near(yaw+steer,-Math.atan2(tangent.z-back.z,tangent.x-back.x)-ahead/RADIUS);
     const arc=track.travel(d+PITCH)-track.travel(d);
-    assert.ok(arc>PITCH-1e-8 && arc<1.05*PITCH);
+    const {x,z}=trackOffset(-d,-PITCH);
+    near(arc,Math.hypot(x,z),1e-10);
+    assert.ok(arc>.97*PITCH && arc<1.05*PITCH);
     near(track.travel(d+LENGTH)-track.travel(d),track.travel(LENGTH));
   }
 });

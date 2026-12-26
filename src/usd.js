@@ -2,7 +2,7 @@
 import {AssetPath, Layer, ListOp, PrimSpec, PropertySpec} from '../node_modules/usd-gltf/src/usd/model.js';
 import {writeUSDC} from '../node_modules/usd-gltf/src/usd/usdc/writer.js';
 import {writeUSDZ} from '../node_modules/usd-gltf/src/usd/usdz.js';
-import {finishes, paletteFor, swatches} from './config.js';
+import {finishes, paletteFor, swatches,rainCover,cargoLevel,slotPitch} from './config.js';
 import {colorNames} from './language.js';
 
 const child=(parent,name,type='Xform')=>parent.addChild(new PrimSpec(name,'def',type));
@@ -33,12 +33,20 @@ const english={
   Panneaux:'Panels',Selle:'Seat',Chassis:'Frame',Interieur:'Interior',Languette:'Pull_tab',
   Sangles_avant:'Front_straps',Sangle_cargo:'Cargo_strap',Couleur_du_plateau:'Tray_colour',
   Couleur_du_plancher:'Floor_colour',Couleur_de_l_etagere:'Shelf_colour',Panier_et_poches:'Basket_and_pockets',
+  Couleur_du_sac:'Pet_bag_colour',
   Logo_du_panier:'Basket_logo',Couleur_des_bagages:'Luggage_colour',Pare_brise:'Windscreen',
   Plateau_superieur:'Upper_tray',Plancher:'Floor',Etagere:'Shelf',Contenu_du_coffre:'Storage_contents',
+  Separateur:'Tray_divider',Telephone_en_charge:'Charging_phone',
   Accessoire:'Accessory',Poignee_passager:'Grab_handle',Porte_bagages:'Rear_rack',Supports_lateraux:'Side_racks',
+  Sacoches:'Panniers',Poncho:'Rain_cover',Ouverture_du_top_case:'Top_box_lid',
   Feux:'Lights',Marche:'On',Arret:'Off',Fume:'Smoked',Clair:'Clear',Sans:'Off',Avec:'On',
   Retroviseurs:'Mirrors',Support_telephone:'Phone_mount',Support:'Mount',Telephone:'Phone',
+  Sac_de_bivouac:'Camping_roll',
   Guidon:'Handlebars',Gauche:'Left',Centre:'Straight',Droite:'Right',Reglage:'Custom',
+  Bequille:'Centre_stand',Deployee:'Down',Repliee:'Up',
+  Sous_la_selle:'Under_the_seat',Batterie_soulevee:'Battery_raised',
+  Filet_de_la_trappe:'Hatch_mesh',Profondeur_du_plateau:'Tray_depth',
+  Reduit:'Shallow',Intermediaire:'Medium',Profond:'Deep',
   Sur_mesure:'Custom',Fermee:'Closed',Mi_ouverte:'Half_open',Ouverte:'Open',
 };
 const englishRoots=new WeakSet();
@@ -59,11 +67,12 @@ function rgb(hex,shade) {
     return shade*(v<=.04045?v/12.92:((v+.055)/1.055)**2.4);
   });
 }
-const jointSets={left:'Porte_gauche',right:'Porte_droite',lid:'Trappe',steer:'Guidon'};
+const jointSets={left:'Porte_gauche',right:'Porte_droite',lid:'Trappe',battery:'Sous_la_selle',steer:'Guidon',stand:'Bequille',trunk:'Ouverture_du_top_case'};
 const shadeSets={
   body:'Panneaux',seat:'Selle',frame:'Chassis',logo:'Logo',inner:'Interieur',
   loop:'Languette',bands:'Sangles_avant',ribbon:'Sangle_cargo',tray:'Couleur_du_plateau',
   base:'Couleur_du_plancher',mid:'Couleur_de_l_etagere',bag:'Panier_et_poches',
+  quilt:'Couleur_du_sac',
   basketLogo:'Logo_du_panier',luggage:'Couleur_des_bagages',
 };
 
@@ -71,15 +80,18 @@ const shadeSets={
 // The supports of a mounted bag stay in place to avoid impossible combinations.
 function mountedAccessory(part,state) {
   if (part==='mirrors') return 'Retroviseurs';
+  if (part==='net') return 'Filet_de_la_trappe';
   if (part===8 || part===9) return 'Pare_brise';
   if (part===27 || part===28) return 'Plateau_superieur';
   if (part===29) return 'Plancher';
   if (part===30) return 'Etagere';
   if (part>=31 && part<=36) return 'Contenu_du_coffre';
+  if (part===38&&state.cover) return 'Poncho';
+  if (part===39&&state.panniers) return 'Sacoches';
   if (part>=38 && part<=41) return 'Accessoire';
   if (part===42) return 'Poignee_passager';
   if (part===43 && state.extra<40) return 'Porte_bagages';
-  if (part===44 && state.extra!==39) return 'Supports_lateraux';
+  if (part===44 && state.extra<39) return 'Supports_lateraux';
 }
 
 function writeMaterial(root, library, state, m, index) {
@@ -111,7 +123,7 @@ function writeMaterial(root, library, state, m, index) {
     attr(surface,'inputs:clearcoat','float',m.coat);
     attr(surface,'inputs:clearcoatRoughness','float',m.coatRough);
   }
-  if (m.image || m.surface || m.normal) {
+  if (m.image || m.surface || m.normal || m.occlusion) {
     const uv=shader(mat,'UV','UsdPrimvarReader_float2');
     attr(uv,'inputs:varname','string','st');
     attr(uv,'outputs:result','float2');
@@ -127,40 +139,40 @@ function writeMaterial(root, library, state, m, index) {
     attr(n,'outputs:rgb','float3');
     link(surface,'inputs:normal','normal3f',path+'/Normal.outputs:rgb');
   }
-  if (m.image || m.surface) {
+  if (m.image) {
     const t=shader(mat,'Texture','UsdUVTexture');
     if(m.lightMaps){
       for(const [on,file] of m.lightMaps.entries()){
         const v=variant(root,'Feux',on?'Marche':'Arret',state.light===on);
         attr(over(over(over(v,'Matieres'),id),'Texture'),'inputs:file','asset',new AssetPath(file));
       }
-    } else attr(t,'inputs:file','asset',new AssetPath(m.image || m.surface));
-    attr(t,'inputs:sourceColorSpace','token',m.image?'sRGB':'raw');
+    } else attr(t,'inputs:file','asset',new AssetPath(m.image));
+    attr(t,'inputs:sourceColorSpace','token','sRGB');
     attr(t,'inputs:wrapS','token','repeat'); attr(t,'inputs:wrapT','token','repeat');
     link(t,'inputs:st','float2',path+'/UV.outputs:result');
-    if (m.image) {
-      attr(t,'inputs:scale','float4',[...m.color,1]);
-      attr(t,'outputs:rgb','float3');
-      link(surface,'inputs:diffuseColor','color3f',path+'/Texture.outputs:rgb');
-      if(m.backlit)link(surface,'inputs:emissiveColor','color3f',path+'/Texture.outputs:rgb');
-      if(m.coverage){
-        attr(t,'outputs:a','float');
-        link(surface,'inputs:opacity','float',path+'/Texture.outputs:a');
-      }
-    } else {
-      // The supplied door mask runs from black to 139/255. Match the two
-      // endpoints of the varnish in the web material.
-      attr(t,'inputs:scale','float4',[1,.292,-.147,1]);
-      attr(t,'inputs:bias','float4',[0,.171,.21,0]);
-      attr(t,'outputs:g','float'); attr(t,'outputs:b','float');
-      link(surface,'inputs:roughness','float',path+'/Texture.outputs:g');
-      link(surface,'inputs:metallic','float',path+'/Texture.outputs:b');
+    attr(t,'inputs:scale','float4',[...m.color,1]);
+    attr(t,'outputs:rgb','float3');
+    link(surface,'inputs:diffuseColor','color3f',path+'/Texture.outputs:rgb');
+    if(m.backlit)link(surface,'inputs:emissiveColor','color3f',path+'/Texture.outputs:rgb');
+    if(m.coverage){
+      attr(t,'outputs:a','float');
+      link(surface,'inputs:opacity','float',path+'/Texture.outputs:a');
+      if(m.cutout)attr(surface,'inputs:opacityThreshold','float',.34);
     }
   }
-  if (!m.surface) {
-    attr(surface,'inputs:roughness','float',m.rough);
-    attr(surface,'inputs:metallic','float',m.metal);
+  const fields=m.occlusion?{occlusion:m.occlusion}:m.surface;
+  for(const [input,file] of Object.entries(fields||{})){
+    if(!file)continue;
+    const t=shader(mat,input,'UsdUVTexture');
+    attr(t,'inputs:file','asset',new AssetPath(file));
+    attr(t,'inputs:sourceColorSpace','token','raw');
+    attr(t,'inputs:wrapS','token','repeat');attr(t,'inputs:wrapT','token','repeat');
+    link(t,'inputs:st','float2',path+'/UV.outputs:result');
+    attr(t,'outputs:r','float');
+    link(surface,'inputs:'+input,'float',path+'/'+input+'.outputs:r');
   }
+  if (!fields?.roughness)attr(surface,'inputs:roughness','float',m.rough);
+  if (!fields?.metallic)attr(surface,'inputs:metallic','float',m.metal);
   if (m.image) return;
   const setName=shadeSets[m.zone];
   if (!setName) {
@@ -175,13 +187,16 @@ function writeMaterial(root, library, state, m, index) {
     const name=swatches[hex] || 'Sur_mesure';
     const selection=variant(root,setName,name,current===hex);
     const shade=m.zone==='frame'?(hex==='ffffff'?.58:hex==='a8a8a8'?.81:1):
-      m.thread?(Math.max(...rgb(hex,1))>.31?.635:2.55):m.shade;
+      m.thread?(Math.max(...rgb(hex,1))>.31?.54:.155):m.shade;
     attr(selectedSurface(selection),'inputs:diffuseColor','color3f',rgb(hex,shade));
   }
 }
 
-function writeMesh(parent, data, i) {
-  const {p,n,index,st,material}=data;
+// A two-texel ramp turns interpolated visibility into a linear AO sample.
+// Share its 64 possible coordinates instead of storing a float2 per vertex.
+const shading=Float32Array.from({length:128},(_,i)=>i%2?.5:.25+.5*(i/2)/63);
+function writeMesh(parent,data,i,steering,parking) {
+  const {p,n,index,st,material,footprints,raised,raisedNormals}=data;
   const mesh=child(parent,'Piece_'+i,'Mesh');
   mesh.metadata.apiSchemas=new ListOp({prepended:['MaterialBindingAPI']});
   rel(mesh,'material:binding','/LUV1/Matieres/M'+material);
@@ -189,9 +204,31 @@ function writeMesh(parent, data, i) {
   attr(mesh,'doubleSided','bool',true,true);
   attr(mesh,'faceVertexCounts','int[]',new Int32Array(index.length/3).fill(3));
   attr(mesh,'faceVertexIndices','int[]',index);
+  if(n && !raisedNormals)attr(mesh,'normals','normal3f[]',n).metadata.interpolation='vertex';
+  if(st)attr(mesh,'primvars:st','texCoord2f[]',st).metadata.interpolation=data.corners?'faceVarying':'vertex';
+  if(data.corners)attr(mesh,'primvars:st:indices','int[]',data.corners);
+  if(data.cavity){
+    attr(mesh,'primvars:st','texCoord2f[]',shading).metadata.interpolation='vertex';
+    attr(mesh,'primvars:st:indices','int[]',new Int32Array(data.cavity));
+  }
+  if(data.spin) {
+    attr(mesh,'xformOpOrder','token[]',['xformOp:transform'],true);
+    for(const {selection,spin} of parking){
+      const pose=over(over(selection,parent.name),mesh.name);
+      attr(pose,'xformOp:transform','matrix4d',spin);
+    }
+  }
+  if(footprints||data.folds){
+    (footprints||data.folds).forEach(({p,n},k)=>writePoints(over(steering[k],mesh.name),p,n));
+  } else if(raised) {
+    parking.forEach(({selection},k)=>writePoints(over(over(selection,parent.name),mesh.name),
+      k?raised:p,raisedNormals?(k?raisedNormals:n):null));
+  } else writePoints(mesh,p);
+  return mesh;
+}
+function writePoints(mesh,p,n) {
+  if(n)attr(mesh,'normals','normal3f[]',n).metadata.interpolation='vertex';
   attr(mesh,'points','point3f[]',p);
-  attr(mesh,'normals','normal3f[]',n).metadata.interpolation='vertex';
-  if (st) attr(mesh,'primvars:st','texCoord2f[]',st).metadata.interpolation='vertex';
   const bounds=new Float32Array([Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]);
   for(let j=0;j<p.length;j++) {
     const axis=j%3;
@@ -201,7 +238,9 @@ function writeMesh(parent, data, i) {
   attr(mesh,'extent','float3[]',bounds);
 }
 
-export function buildUSDZ({state,pivots,materials,meshes,images,locale='fr'}) {
+const identity=[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+
+export function buildUSDZ({state,pivots,materials,meshes,images,parking,locale='fr'}) {
   const layer=new Layer('LUV1.usdc');
   layer.metadata={defaultPrim:'LUV1', upAxis:'Y', metersPerUnit:1};
   const root=child(layer.root,'LUV1');
@@ -209,22 +248,93 @@ export function buildUSDZ({state,pivots,materials,meshes,images,locale='fr'}) {
   root.metadata.variants={};
   root.metadata.kind='component';
   const chassis=child(root,'Moto');
+  const positions=new Map();
+  const stances=[];
   const hinges=pivots.map(({name,key,poses})=>{
     const pivot=child(root,name);
-    attr(pivot,'xformOpOrder','token[]',['xformOp:transform'],true);
-    for(const {percent,transform} of poses) {
-      const mode=key==='steer'?({0:'Gauche',50:'Centre',100:'Droite'})[percent]||'Reglage':
+    attr(pivot,'xformOpOrder','token[]',parking?['xformOp:transform:lift','xformOp:transform']:['xformOp:transform'],true);
+    positions.set(pivot,poses.map(({percent,transform})=>{
+      if(key==='battery'&&rainCover(state)){
+        attr(pivot,'xformOp:transform','matrix4d',transform);
+        return pivot;
+      }
+      const mode=key==='stand'?(percent?'Deployee':'Repliee'):
+        percent===150?'Batterie_soulevee':
+        key==='steer'?({0:'Gauche',50:'Centre',100:'Droite'})[percent]||'Reglage':
         percent===100?'Ouverte':percent===0?'Fermee':percent===50?'Mi_ouverte':`Ouverte_a_${percent}_pour_cent`;
-      const selection=variant(root,jointSets[key],mode,percent===state[key]);
-      attr(over(selection,name),'xformOp:transform','matrix4d',transform);
-    }
+      const selection=variant(root,jointSets[key],mode,percent===(key==='battery'&&state.pack?150:state[key]));
+      if(key==='stand'){
+        stances.push({selection,spin:percent?parking.spin:identity,lift:percent?parking.lift:identity});
+      }
+      const opinion=over(selection,name);
+      attr(opinion,'xformOp:transform','matrix4d',transform);
+      return opinion;
+    }));
     return pivot;
   });
+  let tread;
+  if(parking) {
+    tread=child(root,'Tread');
+    attr(chassis,'xformOpOrder','token[]',['xformOp:transform:lift'],true);
+    for(const {selection,lift} of stances)for(const part of [chassis,...hinges])
+      attr(over(selection,part.name),'xformOp:transform:lift','matrix4d',lift);
+    positions.set(tread,pivots.find(p=>p.key==='steer').poses.map(({percent})=>{
+      const name=({0:'Gauche',50:'Centre',100:'Droite'})[percent]||'Reglage';
+      return over(variant(root,'Guidon',name,percent===state.steer),tread.name);
+    }));
+  }
   const library=child(root,'Matieres','Scope');
   materials.forEach((m,i)=>writeMaterial(root,library,state,m,i));
   meshes.forEach((m,i)=>{
-    const parent=m.pivot===-1?chassis:hinges[m.pivot];
-    writeMesh(parent,m,i);
+    const parent=m.footprints?tread:m.pivot===-1?chassis:hinges[m.pivot];
+    const poses=m.folds?m.folds.map(({level},k)=>{
+      const label=['Reduit','Intermediaire','Profond'][k];
+      return over(variant(root,'Profondeur_du_plateau',label,state.extension===level),parent.name);
+    }):positions.get(parent);
+    const mesh=writeMesh(parent,m,i,poses,stances);
+    if(m.storage){
+      // Keep the cable and the handset together, in the only position
+      // with room for both. The six other variants reuse one divider.
+      const sliding=m.storage==='Divider';
+      if(sliding)attr(mesh,'xformOpOrder','token[]',['xformOp:transform'],true);
+      for(let slot=0;slot<(state.divider===6?7:6);slot++){
+        const name=slot===6?'Telephone_en_charge':(locale==='fr'?'Cran_':'Slot_')+(slot+1);
+        const choice=variant(root,'Separateur',name,slot===state.divider);
+        const node=over(over(choice,parent.name),mesh.name);
+        if(sliding){
+          const offset=identity.slice();
+          offset[12]=slotPitch*(Math.min(5,slot)-Math.min(5,state.divider));
+          attr(node,'xformOp:transform','matrix4d',offset);
+        }else if(slot!==6)node.metadata.active=false;
+      }
+    }
+    if(state.floor&&(m.part===32||m.part===33)){
+      // Lower the load onto the frame if Quick Look removes the floor.
+      // The parking lift has already been applied on the parent Xform.
+      attr(mesh,'xformOpOrder','token[]',['xformOp:transform'],true);
+      for(const floor of [0,29]){
+        const offset=identity.slice();
+        offset[13]=cargoLevel({...state,floor});
+        const tray=variant(root,'Plancher',floor?'Avec':'Sans',!!floor);
+        attr(over(over(tray,parent.name),mesh.name),'xformOp:transform','matrix4d',offset);
+      }
+    }
+    if(m.parked){
+      // Only the small rubber footprint depends on both choices. Keep
+      // steering and parking independent, without a Cartesian product in
+      // the Quick Look menu or duplicate copies of the rest of the bike.
+      const down=writeMesh(parent,{...m,footprints:m.parked},i+'_park',positions.get(parent),stances);
+      over(over(stances[0].selection,parent.name),down.name).metadata.active=false;
+      over(over(stances[1].selection,parent.name),mesh.name).metadata.active=false;
+    }
+    if(m.part==='camp'||m.part==='flatBands'){
+      const loaded=m.part==='camp';
+      for(const value of [false,true]){
+        const choice=variant(root,'Sac_de_bivouac',value?'Avec':'Sans',value===!!state.camp);
+        if(value!==loaded)over(over(choice,parent.name),mesh.name).metadata.active=false;
+      }
+      return;
+    }
     if(m.part==='mount'||m.part==='phone'){
       const levels=['Sans','Support','Telephone'].slice(0,state.phone+1);
       for(const [level,name] of levels.entries()){

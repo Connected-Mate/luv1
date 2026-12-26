@@ -48,7 +48,6 @@ export class RideUI {
   async start(direct=false) {
     const {studio:s}=this;
     if(this.active || !s.config || s.photo || s.immersive)return;
-    const token=this.active=new AbortController();
     this.previous=document.activeElement;
     const keyboard=this.previous?.matches('.ride-entry:focus-visible');
     const theme=$('meta[name=theme-color]');
@@ -59,17 +58,46 @@ export class RideUI {
     document.body.classList.add('riding','preparing');
     $('#ride-tools').hidden=false;
     route(true,!direct && isCockpit(s.detailKey));
-    this.localise();
     if(direct)s.deferStudio=true;
     else if(keyboard)s.canvas.focus({preventScroll:true});
+    const url=new URL(location.href);
+    this.playback=direct?url:null;
+    this.bookmarks=new Map();
+    this.playAudio=false;
+    return this.load(direct?(url.searchParams.get('zone')==='paris'?'paris':'forest'):(this.zone||'forest'));
+  }
+  async load(zone) {
+    const s=this.studio,old=s.ride;
+    this.active?.abort();
+    const token=this.active=new AbortController();
+    if(old){
+      this.playback=new URL(rideLink(new URL(location.href),old));
+      this.playAudio=old.foley.enabled;
+      this.bookmarks.set(old.zone,old.time);
+      s.deferStudio=true;
+      old.dispose();
+    }
+    if(this.zone && this.bookmarks.size && this.playback){
+      this.playback.searchParams.set('at',this.bookmarks.get(zone)||0);
+    }
+    this.zone=zone;
+    const url=new URL(this.playback||location.href);
+    if(zone==='paris')url.searchParams.set('zone','paris');
+    else url.searchParams.delete('zone');
+    url.searchParams.set('lang',document.documentElement.lang);
+    history.replaceState(null,'',url);
+    document.body.classList.add('preparing');
+    $('#tooltip').hidden=true;
+    this.localise();
     try {
-      const ride=await makeRide(s,token.signal);
+      const ride=await makeRide(s,token.signal,zone);
       if(!ride || token.signal.aborted)return;
       s.ride=ride;
       s.deferStudio=false;
-      ride.playing=!direct || !reduced.matches;
-      if(direct)restoreRide(new URL(location.href),ride);
+      ride.playing=!this.playback || this.bookmarks.size>0 || !reduced.matches;
+      if(this.playback)restoreRide(this.playback,ride);
       else if(isCockpit(s.detailKey))ride.director.switchTo('cockpit',true);
+      if(this.playAudio)this.enableSound(ride);
       document.body.classList.remove('preparing');
       this.localise();
       s.request();
@@ -77,7 +105,7 @@ export class RideUI {
       if(token.signal.aborted)return;
       console.error(e);
       this.exit();
-      this.note(t('Le chemin n’a pas pu être chargé. Réessayez dans un instant.','Could not load the trail. Please try again.'));
+      this.note(t('La balade n’a pas pu être chargée. Réessayez dans un instant.','Could not load the ride. Please try again.'));
     }
   }
   exit() {
@@ -102,13 +130,21 @@ export class RideUI {
   localise() {
     if(!this.active)return;
     const ride=this.studio.ride;
-    document.title='ANY LUV1 · '+t('Balade en forêt','Forest ride');
+    const paris=this.zone==='paris';
+    const name=paris?t('Balade à Paris','Paris ride'):t('Balade en forêt','Forest ride');
+    document.title='ANY LUV1 · '+name;
     $('meta[name=description]').content=t(
-      'Découvrez votre ANY LUV1 en mouvement sur un chemin forestier en 3D. Changez de caméra ou passez au ralenti.',
-      'See your ANY LUV1 in motion on a 3D forest trail. Change cameras or watch in slow motion.');
-    this.studio.canvas.setAttribute('aria-label',t(
-      'Balade en forêt. Glissez pour tourner, pincez pour zoomer. Espace pour la pause, Échap pour revenir.',
-      'Forest ride. Drag to rotate and pinch to zoom. Space to pause, Escape to return.'));
+      'Découvrez votre ANY LUV1 en mouvement, en forêt ou dans les rues de Paris. Changez de caméra ou passez au ralenti.',
+      'See your ANY LUV1 in motion on a forest trail or on the streets of Paris. Change cameras or watch in slow motion.');
+    this.studio.canvas.setAttribute('aria-label',name+t(
+      '. Glissez pour tourner, pincez pour zoomer. Espace pour la pause, Échap pour revenir.',
+      '. Drag to rotate and pinch to zoom. Space to pause, Escape to return.'));
+    $('#ride-zones').setAttribute('aria-label',t('Lieu de la balade','Ride location'));
+    for(const button of document.querySelectorAll('#ride-zones button')){
+      const {zone}=button.dataset;
+      button.innerHTML=icon(zone)+(zone==='paris'?'Paris':t('Forêt','Forest'));
+      button.setAttribute('aria-pressed',zone===this.zone);
+    }
     $('#ride-exit').innerHTML=icon('back')+'Studio';
     $('#ride-progress span').textContent=t('Préparation de la balade','Preparing ride');
     $('#ride-tray').setAttribute('aria-label',t('Commandes de la balade','Ride controls'));
@@ -169,6 +205,11 @@ export class RideUI {
     const ride=this.studio.ride;
     if(!this.active)return;
     if(type==='exit'){this.exit();return;}
+    if(type==='zone'){
+      this.menu(false);
+      if(target.dataset.zone!==this.zone)this.load(target.dataset.zone);
+      return;
+    }
     if(!ride)return;
     const open=!$('#ride-cameras').hidden;
     this.menu(false);

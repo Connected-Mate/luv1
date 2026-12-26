@@ -23,7 +23,7 @@ test('Les teintes, options, ouvertures et mesures sont traduites dans les deux s
   try {
     chooseLanguage('en');
     const unchanged=new Set(names.filter(name=>term(name)===name));
-    assert.deepEqual(unchanged,new Set(['Dune','Turquoise','Aluminium','Graphite','Logo','Standard','Cargo','Cross']));
+    assert.deepEqual(unchanged,new Set(['Dune','Turquoise','Aluminium','Graphite','Logo','Standard','Cargo','Cross','Olive']));
     assert.equal(hingeText(labels.lid,true),'Open top hatch');
     assert.equal(percent(35),'35%');
     assert.equal(decimal(7.5),'7.5');

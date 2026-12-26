@@ -1,7 +1,36 @@
 // An isolated Playwright context simulates a single tracked camera. This tests
 // the actual XRManager and UI lifecycle, not physical surface detection.
-export function virtualDevice({reflections=false}={}) {
+export function virtualDevice({reflections=false,depth=false}={}) {
   const identity = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+  const anchorSpace={};
+  if(depth){
+    window.anchorShift=window.created=window.deleted=0;
+    window.depthMode='lost';
+    window.XRRigidTransform=class {constructor(position){this.position=position;}};
+  }
+  function trackedFrame(){
+    return {
+      getDepthInformation(){
+        const mode=window.depthMode;
+        if(mode==='lost')return null;
+        const float=mode==='float',width=32,height=24;
+        const values=float?new Float32Array(width*height):new Uint16Array(width*height);
+        for(let i=0;i<values.length;i++){
+          const near=mode==='all'||(mode==='left'?i>=values.length/2:float&&i<values.length/2);
+          values[i]=(near?.72:mode==='empty'?0:12)*(float?1:1000);
+        }
+        return {width,height,data:values.buffer,rawValueToMeters:float?1:.001,
+          normDepthBufferFromNormView:{matrix:[0,-1,0,0, 1,0,0,0, 0,0,1,0, 0,1,0,1]}};
+      },
+      async createAnchor(transform){
+        window.created++;
+        const at=transform.position;
+        if(Math.abs(at.y+1.45)>.001||at.z!==-4.3)throw Error('Incorrect ground registration');
+        if(window.delayAnchor)await new Promise(resolve=>window.releaseAnchor=resolve);
+        return {anchorSpace,delete(){window.deleted++;}};
+      },
+    };
+  }
   class ARSession extends EventTarget {
     environmentBlendMode='alpha-blend';
     inputSources=[];
@@ -24,9 +53,16 @@ export function virtualDevice({reflections=false}={}) {
           getViewerPose:()=>({views:[pose]}),getHitTestResults:()=>window.floorDetected?[floor]:[],
           getLightEstimate:()=>({primaryLightDirection:{x:1,y:2,z:1},
             primaryLightIntensity:{x:1,y:1,z:1},sphericalHarmonicsCoefficients:[3,3,3]}),
-          getPose:()=>({transform:{orientation:{x:0,y:0,z:0,w:1}}}),
+          getPose:space=>{
+            if(space!==anchorSpace)return {transform:{orientation:{x:0,y:0,z:0,w:1}}};
+            const matrix=identity.slice();
+            matrix.splice(12,3,window.anchorShift,-1.45,-4.3);
+            return {transform:{matrix}};
+          },
+          ...depth&&trackedFrame(),
         });
         if(window.measureLight)window.measureLight();
+        if(window.measureDepth)window.measureDepth();
       });
     }
     cancelAnimationFrame(id) { cancelAnimationFrame(id); }
@@ -37,7 +73,15 @@ export function virtualDevice({reflections=false}={}) {
     requestSession:async(kind,options)=>{
       if(window.deny) throw new DOMException('Denied','NotAllowedError');
       if(!options.domOverlay?.root || kind!=='immersive-ar') throw new Error('Invalid XR setup');
-      return new ARSession();
+      const session=new ARSession();
+      if(depth){
+        if(!options.optionalFeatures.includes('anchors')||
+            !options.optionalFeatures.includes('depth-sensing')||
+            !options.depthSensing.usagePreference.includes('cpu-optimized'))throw Error('Missing optional sensors');
+        session.depthUsage='cpu-optimized';
+        Object.defineProperty(session,'depthDataFormat',{get:()=>window.depthMode==='float'?'float32':'luminance-alpha'});
+      }
+      return session;
     },
   }});
   window.XRWebGLBinding=undefined;
@@ -85,6 +129,26 @@ export function virtualDevice({reflections=false}={}) {
   }
   WebGL2RenderingContext.prototype.makeXRCompatible=async()=>{};
   window.XRWebGLLayer=class {
+    constructor(session,gl){
+      if(!depth)return;
+      window.coverage=mode=>new Promise(resolve=>{
+        window.depthMode=mode;
+        window.measureDepth=()=>{
+          const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+          const rgba=new Uint8Array(w*h*4);
+          gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+          let left=0,right=0,x=0;
+          for(let i=0;i<rgba.length;i+=4)if(rgba[i+3]>245) {
+            const px=i/4%w;
+            if(px<w/2)left++;
+            else right++;
+            x+=px;
+          }
+          window.measureDepth=null;
+          resolve({left,right,x:x/(left+right),error:gl.getError()});
+        };
+      });
+    }
     framebufferWidth=innerWidth;
     framebufferHeight=innerHeight;
     framebuffer=null;

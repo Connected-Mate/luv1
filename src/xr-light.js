@@ -95,9 +95,10 @@ export function trackRoomLight(session,studio) {
     direction.y+=key.target.position.y;
     key.color.lerp(tint(p.x,p.y,p.z),.55);
     key.intensity+=(clamp(power,.28,2.4)-key.intensity)*.45;
+    if(ground.plane)ground.plane.material.uniforms.direct.value=.065+key.intensity*.109;
     if(direction.distanceToSquared(key.position)>.0025){
       key.position.lerp(direction,turn?1:.5);
-      ground.direction.set(-key.position.x/3,key.position.z/3);
+      ground.direction.set(-key.position.x/3,-key.position.z/3);
       renderer.shadowMap.needsUpdate=true;
     }
   }

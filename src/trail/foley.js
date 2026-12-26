@@ -84,15 +84,17 @@ export class Foley {
     const {az,x,zoom}=ride.director.current;
     const {wetness}=ride.world.uniforms;
     const now=this.context.currentTime;
-    const rate=ride.speed**.73;
+    const street=ride.world.city;
+    const rate=ride.speed**.73*(street?ride.motion.velocity/7.26:1);
     const closer=Math.min(1,Math.max(0,zoom-1));
     for(let i=0;i<2;i++) {
       const axle=this.wheels[i];
       const wet=i?wetness.value.y:wetness.value.x;
-      const weight=(i?.52:.43)*(1+(i?1:-1)*x*.72);
+      const surface=street?.32+.474*(i?ride.motion.settsRear:ride.motion.settsFront):1;
+      const weight=(i?.52:.43)*(1+(i?1:-1)*x*.72)*surface;
       const pan=Math.cos(az)*((i?.76:-.76)-x)*.51;
       mix(axle.roll,now,weight*(1-.44*wet),rate*(i?1.048:1.123),pan);
-      mix(axle.spray,now,weight*(.032+1.23*wet*wet),rate*(i?1.13:1.22),pan);
+      mix(axle.spray,now,weight*(.032+1.23*wet*wet)*(street?.25:1),rate*(i?1.13:1.22),pan);
     }
     mix(this.breeze,now,.249-.09*closer,.82+.18*ride.speed);
   }

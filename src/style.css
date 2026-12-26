@@ -47,7 +47,25 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 #view { display:block; touch-action:none; cursor: grab; outline-offset: -3px }
 #view[data-cursor=action] { cursor:pointer }
 #view[data-cursor=grabbed] { cursor:grabbing }
+.photo { background:#191a19 }
+.photo :is(#backdrop,#view,.scale-field) {
+  margin:auto;
+  width:min(100vw,calc(var(--photo-ratio) * 100dvh));
+  height:min(100dvh,calc(100vw / var(--photo-ratio)));
+  background-size:100% 100%;
+}
+.photo #exit-space { box-shadow:inset 0 0 0 1px #ffffff38 }
 #aperture { position:absolute; inset:max(72px,8.5dvh) 3vw max(179px,21dvh); pointer-events:none; transition:inset var(--motion) }
+/* The first frame comes from this same camera and the same projection
+   bounds as Studio.fit. Shared configurations skip it. */
+.opening #aperture { container-type:size; --padding:18px }
+@media(max-width:699.98px) { .opening #aperture { --padding:22px } }
+.opening body:not([data-error]) #aperture::before {
+  content:""; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:min((100cqw - var(--padding)) * var(--sx), (100cqh - var(--padding)) * var(--sy));
+  aspect-ratio:var(--ratio); background:var(--still) center / contain no-repeat;
+}
+.opening #loading {top:auto;bottom:var(--foot); transform:translateX(-50%)}
 #overlay, #markers, #guides, #tooltip { pointer-events:none }
 #overlay { z-index: 1 }
 #overlay button, #overlay a, #overlay input, #drawer, #space-tools { pointer-events:auto }
@@ -148,8 +166,12 @@ nav button[aria-pressed=true] span { animation:fade-in .28s }
 #tooltip { white-space:nowrap; transform:translate(-50%,-100%); animation:appear-tip .16s ease }
 @keyframes appear-tip { from { opacity:0 } }
 #note { top:calc(var(--top) + 58px); left:50%; transform:translateX(-50%); max-width:min(90%,430px); width:max-content; text-align:center; pointer-events:none; animation:appear-tip .2s ease }
-.switches { gap:27px; width:max-content }
-.joint { width:134px; display:grid; gap:0; position:relative }
+.switches { gap:min(2.1vw,27px); width:max-content }
+.access-actions { display:flex; align-items:center; gap:9px }
+.access-actions [data-act=pack] { padding:0; width:38px; border-radius:50% }
+.access-actions [data-act=pack] .glyph { width:19px; height:19px }
+.access-actions [data-act=pack][aria-pressed=true] { background:var(--ink); color:white }
+.joint { width:clamp(104px,13.8vw,134px); display:grid; gap:0; position:relative }
 .joint button { display:flex; align-items:center; gap:7px; height:36px; font-size:13px; letter-spacing:-.035em }
 .joint .glyph { width:19px; height:19px }
 .joint .percent { position:absolute; right:0; top:11px; color:var(--soft); font-size:11px; font-variant-numeric:tabular-nums }
@@ -160,24 +182,57 @@ input[type=range]::-moz-range-thumb { width:14px; height:14px; background:var(--
 .views { gap:8px }
 .views button { display:grid; justify-items:center; font-size:12px; height:84px; border-radius:12px; padding:4px 3px 9px; gap:3px }
 .views [data-act] { min-width:48px; align-items:center; grid-template-rows:1fr auto }
-.views [data-act=light][aria-pressed=true] { color:#fff; background:#202120; box-shadow:none }
+.views [data-act][aria-pressed=true] { color:#fff; background:#202120; box-shadow:none }
 .views [data-act=light][aria-pressed=true] .glyph { color:#a5edd5 }
 .views canvas { display:block; width:min(88px,10.4vw); height:54px; object-fit:contain; border-radius:8px }
 .views [data-act] .glyph { width:21px; height:21px }
 .views [data-view][aria-pressed=true] { background:white; box-shadow:inset 0 0 0 1px #2227 }
+.switch-keys { display:flex; align-items:center; gap:4px; padding-top:4px }
+.switch-keys button {
+  display:grid; place-items:center; width:39px; height:36px; border-radius:11px; font-size:14px;
+  font-weight:550; color:var(--ink); background:#15161309; transition:background .16s, color .16s;
+}
+.switch-keys .glyph { width:20px; height:20px }
+.switch-keys :is([aria-pressed=true],.down) { color:white; background:#202120 }
+.switch-keys [data-switch^=signal][aria-pressed=true] { color:#a5edd5 }
+.switch-keys [data-switch=reverse][aria-pressed=true] { color:#ffbf74 }
+@media(hover:hover) {
+  .switch-keys button:not([aria-pressed=true],.down):hover { background:#15161317 }
+}
 .steering { display:flex; align-items:center; width:100%; gap:9px; color:var(--ink) }
 #choices .steering { width:min(268px,78vw); margin-top:3px; align-self:center }
 .steering button { display:grid; place-items:center; min-width:36px; height:35px; border-radius:50% }
-.steering button .glyph { width:21px; height:21px; transform:rotate(var(--turn,0deg)) }
+.steering button .glyph { width:21px; height:21px }
+.steering [data-act=straight] .glyph { transform:rotate(var(--turn,0deg)) }
+#choices .steering:has([data-optic]) { width:min(368px,83vw) }
+[data-optic=mirror-right] .glyph { transform:scaleX(-1) }
+.mirror-tools { display:grid; gap:5px; width:min(376px,82vw); padding:4px 3px 0 }
+.mirror-tools > div { display:flex; align-items:center; gap:5px; justify-content:space-between }
+.mirror-tools button { display:flex; align-items:center; justify-content:center; gap:7px; height:37px; border-radius:12px; min-width:35px; font-size:12px }
+.mirror-tools button .glyph { width:20px; height:20px }
+.mirror-tools [data-optic] { flex:1 }
+.mirror-tools [aria-pressed=true] { color:white; background:var(--ink) }
+.mirror-tools label { display:flex; align-items:center; gap:7px; width:48% }
+.mirror-tools label .glyph { flex:none; height:17px; width:17px }
+.mirror-tools .vertical { transform:rotate(-90deg) }
+.mirror-tools output { font-size:10px; min-width:31px; font-variant-numeric:tabular-nums; white-space:nowrap }
+@media(hover:hover) {
+  .steering button:hover,.mirror-tools button:not([aria-pressed=true]):hover { background:#15161312 }
+}
 .steering output { font-size:11px; font-variant-numeric:tabular-nums; min-width:38px; text-align:center; white-space:nowrap }
-.steering input[type=range] {
+:is(.steering,.aim) input[type=range] {
   height:36px;
   background:linear-gradient(to right,#1a1a1a24 var(--from),#232423 var(--from) var(--to),#1a1a1a24 var(--to)) no-repeat center / 100% 2px,
     linear-gradient(#1a1a1a66,#1a1a1a66) no-repeat center / 1px 9px;
 }
-@media (max-height:510px) and (orientation:landscape) {
+@media (max-height:530px) and (orientation:landscape) {
   #choices .steering { width:150px; gap:2px }
+  #choices .steering:has([data-optic]) { width:min(221px,37vw) }
+  #choices .steering:has([data-optic]) :is(button,output) { min-width:30px }
   #choices .in-cockpit:has(+.steering:not([hidden])) canvas { width:min(52px,7vw) }
+  .mirror-tools { display:flex; gap:10px; width:auto }
+  .mirror-tools [data-optic] { min-width:39px; font-size:0; gap:0 }
+  .mirror-tools .aim { width:min(326px,52vw) }
 }
 #drawer, dialog { color:var(--ink); background:var(--paper); border:1px solid #1515100c; border-radius:26px; box-shadow:0 20px 70px #17171414, 0 3px 12px #17171405 }
 #drawer { position:absolute; top:calc(var(--top) + 75px); right:var(--edge); bottom:calc(var(--foot) + 10px); width:var(--panel); z-index:5; display:flex; flex-direction:column; overflow:hidden; height:fit-content; max-height:calc(100dvh - var(--top) - var(--foot) - 85px); animation:drawer .3s ease }
@@ -213,6 +268,8 @@ h2 { font-size:24px; line-height:1.15; font-weight:560; letter-spacing:-.055em; 
   font-size:11.5px; line-height:1.2; text-wrap:balance;
 }
 .option .glyph { width:23px; height:23px; stroke-width:1.55 }
+.slots .option { min-height:44px; border-radius:11px }
+.slots svg { width:min(84%,27px); height:auto }
 .option[aria-pressed=true] { background:#fff; box-shadow:inset 0 0 0 1.65px var(--ink),0 2px 6px #0000000a; font-weight:620 }
 .zone-options .option { min-height:66px }
 .zone-options .option i { position:absolute; top:8px; right:8px; width:9px; height:9px; border-radius:50%; background:var(--tone); box-shadow:inset 0 0 0 .85px #0002,0 0 0 1.6px #fff }
@@ -277,7 +334,7 @@ dialog p { color:var(--soft); font-size:14px; line-height:1.5; margin:8px auto 1
 dialog .primary, dialog .secondary { width:100%; margin-top:8px }
 dialog .quiet { font-size:13px; height:36px; margin:12px 0 0; color:var(--soft) }
 dialog .link { user-select:text; width:100%; padding:12px 14px; border:1px solid var(--fine); border-radius:12px; font-size:13px; margin:3px auto }
-.qr { width:min(180px,26dvh); aspect-ratio:1; margin:17px auto 12px; display:block; border-radius:12px; background:white }
+.qr { width:min(100%,206px); aspect-ratio:1; margin:17px auto 12px; display:block; border-radius:12px; background:white; image-rendering:pixelated }
 dialog .thumb { width:94%; aspect-ratio:1.7; object-fit:contain; display:block; margin:5px auto 14px }
 dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
 @media(hover:hover) {
@@ -290,6 +347,12 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   .pin:hover span { transform:scale(1.23); background:#10101055 }
   .swatch:not([aria-pressed=true]):hover i { transform:translateY(-3px) scale(1.085) }
   .views button:hover { background:#ffffff80 }
+}
+@media (min-width:761px) and (max-width:1150px) and (min-aspect-ratio:4/5) {
+  .switches[data-count="5"] { gap:1.75vw }
+  .switches[data-count="5"] .joint { width:11.05vw }
+  .switches[data-count="5"] .percent { display:none }
+  .switches[data-count="5"] .joint button { justify-content:center }
 }
 @media(max-width:760px), (max-aspect-ratio:4/5) {
   :root { --edge:19px; --top:max(18px,calc(env(safe-area-inset-top) + 8px)); --foot:max(20px,calc(env(safe-area-inset-bottom) + 9px)) }
@@ -311,18 +374,24 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   .utility { height:41px; width:41px }
   .utility .glyph { width:18px; height:18px }
   .showcase .helpers { bottom:0 }
-  .switches { gap:3.7vw; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:min(88vw,480px) }
+  .switches { gap:3.7vw; display:grid; grid-template-columns:repeat(var(--joints),minmax(0,1fr)); width:min(88vw,480px) }
   .joint { width:auto }
   .joint button { font-size:12px; justify-content:center; gap:6px; height:34px }
   .joint .percent { display:none }
-  .switches .small-action { grid-area:1/1/1/-1; justify-self:center; font-size:12px; height:36px }
-  .switches .joint:only-of-type { grid-column:1/-1; width:min(204px,65vw); justify-self:center }
+  .access-actions { grid-area:1/1/1/-1; justify-self:center }
+  .switches .small-action { font-size:12px; height:36px; gap:6px; padding:0 12px }
+  .switches [data-act=pack] { width:36px; padding:0 }
+  .switches .joint:nth-last-child(2):first-child { grid-column:1/-1; width:min(204px,65vw); justify-self:center }
   .switches { row-gap:6px }
+  .switches[data-count="5"] { column-gap:2.7vw }
+  .switches[data-count="5"] .joint button { gap:3px; font-size:11px }
+  .switches[data-count="5"] .joint .glyph { width:16px; height:16px }
   .views { gap:2px }
   .views canvas { width:min(11.45vw,76px); height:min(9.6vw,52px) }
   .all-views canvas { width:min(calc(12vw - 6px),76px) }
   .in-cockpit canvas { width:min(calc(23vw - 33px),76px) }
-  .in-brake canvas,.in-cockpit:has([data-view=phone]) canvas { width:min(calc(19vw - 29px),76px) }
+  .in-cockpit:has([data-view=phone]) canvas { width:min(calc(19vw - 29px),76px) }
+  .in-brake canvas { width:min(calc(16vw - 25px),76px) }
   .views [data-act] { min-width:clamp(35px,10.6vw,48px); align-self:stretch }
   .views button { font-size:clamp(9px,2.4vw,11px); height:auto; padding:4px 2px 7px; white-space:nowrap;letter-spacing:-.04em }
   #drawer { top:auto; bottom:0; left:0; right:0; width:100%; max-height:49dvh; border-radius:24px 24px 0 0; animation:appear .23s ease; padding-bottom:env(safe-area-inset-bottom) }
@@ -369,6 +438,11 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   dialog h2 { font-size:21px }
 }
 @media(max-width:350px) {
+  .switches[data-count="5"] .joint button { font-size:0;gap:0 }
+  .switches[data-count="5"] .joint .glyph { width:19px;height:19px }
+  .switches .joint button { gap:3px }
+  .joint button .glyph { width:16px; height:16px }
+  .switches .small-action { font-size:11px; padding:0 9px }
   h1 { font-size:17px }
   .brand { margin-right:7px; padding-right:7px }
   .brand img,.brand b { width:36px }
@@ -412,7 +486,7 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   .utility { width:36px; height:36px }
   .utility .glyph { width:17px; height:17px }
   .switches { display:flex; gap:14px; width:auto }
-  .switches .joint,.switches .joint:only-of-type { width:100px }
+  .switches .joint,.switches .joint:nth-last-child(2):first-child { width:min(12.7vw,100px) }
   .joint button { height:24px; font-size:11px; justify-content:center }
   .joint button .glyph { width:16px; height:16px }
   .joint .percent { display:none }
@@ -430,6 +504,12 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   body[data-drawer] #bottom { display:none }
   dialog { padding:18px 24px }
 }
+@media(max-height:530px) and (orientation:landscape) and (max-width:760px) {
+  .switches[data-count="5"] { column-gap:clamp(7px,1.56vw,12px); max-width:calc(100vw - 2*var(--edge) - 6px) }
+  .switches[data-count="5"] .joint { min-width:0 }
+  .switches[data-count="5"] .access-actions .small-action { width:34px; padding:0; gap:0; font-size:0 }
+  .switches[data-count="5"] .access-actions .small-action span { display:none }
+}
 @media(max-height:530px) and (orientation:landscape) and (max-width:620px) {
   .languages { gap:0 }
   .languages button { width:30px }
@@ -438,15 +518,24 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   #aperture { inset:44px 2vw calc(78px + var(--foot)) }
   .finish-title span { display:none }
   .switches { gap:10px }
-  .switches .joint { width:84px }
+  .switches .joint { width:13vw }
+  .switches .access-actions .small-action { padding:0; width:34px; font-size:0; gap:0 }
+  .switches .access-actions .small-action span { display:none }
   .switches .small-action { padding:0 10px }
-  .views canvas { width:57px }
+  .views canvas { width:min(57px,calc((100vw - 2*var(--edge))/8 - 7px)) }
   .zone-options { --cols:3 }
   .palette.full { grid-template-columns:repeat(5,1fr) }
 }
 @media(max-height:530px) and (orientation:landscape) {
+  .switch-keys { gap:2px; padding-top:0 }
+  .switch-keys button { width:clamp(28px,4.7vw,39px) }
+  #choices:has(.switch-keys) .views canvas { width:min(6.7vw,59px) }
+  #choices:has(.switch-keys) .views { gap:3px }
   body:not(.showcase,.immersive,.photo,[data-drawer]):has(#choices .views) #aperture {
     inset:calc(var(--top) + 38px) 2vw calc(var(--foot) + 111px);
+  }
+  body:not(.showcase,.immersive,.photo,[data-drawer]):has(#choices .switches) #aperture {
+    inset:calc(var(--top) + 35px) 2vw calc(var(--foot) + 97px);
   }
 }
 @media(prefers-reduced-motion:reduce) {
@@ -475,6 +564,59 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
 :is(.immersive,.photo)[data-drawer] #bottom,.clean #bottom { display:none !important }
 .pose { width:min(384px,83vw); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; font-size:12px; text-align:center }
 .pose label { display:grid; justify-items:center; gap:7px; cursor:pointer; padding-top:4px }
+.pose label span,.pose button { display:flex; align-items:center; justify-content:center; gap:5px }
+.pose .glyph { width:16px; height:16px }
+.pose button { border-radius:15px; background:#e8e8e4; font-weight:550; margin-block:3px }
+.photo-strip,.photo-bar {
+  display:flex; align-items:center; padding:3px; border-radius:25px; background:#fffffff5;
+  color:var(--ink); box-shadow:0 2px 6px #0001;
+}
+.photo-tool { display:grid; place-items:center; flex:none; width:39px; height:39px; border-radius:50% }
+.photo-tool .glyph { width:19px; height:19px }
+@media(hover:hover) { .photo-tool:hover { background:#15161310 } }
+.photo-tool[aria-pressed=true] { color:#fff; background:var(--ink) }
+.photo.clean .photo-strip button:not([data-act=clean]) { display:none }
+.scaling :is(header,#space-tools,#bottom,#note,#tooltip) { display:none !important }
+.scaling #view { opacity:.13; pointer-events:none }
+#calibrate,#mask-editor { position:absolute; inset:0; z-index:6 }
+#mask-editor .scale-field polygon {
+  fill:#ffa75e48; stroke:white; stroke-width:1.5; stroke-linejoin:round;
+  paint-order:stroke;
+}
+#mask-editor .scale-field svg { filter:drop-shadow(0 1px 2px #1a1b1980) }
+#mask-editor .endpoint { width:21px; height:21px }
+#mask-editor .endpoint::before { width:8px; height:8px; border-width:1px }
+#mask-editor .endpoint::after { display:none }
+.scale-field { position:absolute; inset:0; touch-action:none; pointer-events:auto; cursor:crosshair }
+.scale-field svg { position:absolute; inset:0 }
+.scale-field line { stroke:#161613aa; stroke-width:4.5 }
+.scale-field line+line { stroke:white; stroke-width:2 }
+.endpoint { position:absolute; transform:translate(-50%,-50%); width:44px; height:44px; border-radius:50%;
+  display:grid; place-items:center; touch-action:none; cursor:move; pointer-events:auto }
+.endpoint::before { content:""; position:absolute; width:15px; height:15px; background:#fff; border:2px solid #161713;
+  box-shadow:0 0 0 1px #fff,0 1px 5px #0003; border-radius:50% }
+.endpoint::after { content:""; width:5px; height:5px; background:var(--ink); border-radius:50%; position:absolute }
+.loupe { position:absolute; width:93px; height:93px; transform:translate(-50%,-50%); border-radius:50%;
+  pointer-events:none; box-shadow:0 0 0 3px white,0 3px 8px #0005; z-index:2 }
+.photo-bar { position:absolute; top:var(--top); left:50%; transform:translateX(-50%); pointer-events:auto; gap:6px; padding:4px }
+.photo-bar .primary { width:41px; height:41px; padding:0 }
+.photo-bar .primary:disabled { cursor:default }
+.known { display:flex; align-items:center; gap:5px; font-size:14px; padding:0 11px 0 6px }
+.known input { width:81px; height:34px; text-align:center; font-size:17px; font-family:inherit; font-weight:570;
+  font-variant-numeric:tabular-nums; background:#ededea; color:var(--ink); border:none; border-radius:9px; user-select:text; -webkit-user-select:text }
+.photo-help { position:absolute; top:calc(100% + 10px); left:50%; transform:translateX(-50%);
+  width:max-content; max-width:90vw; background:#181917e8; color:white; font-size:12px;
+  letter-spacing:-.01em; text-align:center; border-radius:18px; padding:9px 14px; pointer-events:none }
+@media(max-width:411px) {
+  .photo-tool { width:34px;height:34px }
+  .photo-strip .glyph { width:17px; height:17px }
+  .pose { gap:14px }
+}
+@media(max-width:434px) {
+  .photo #space-tools [data-act=save] span { display:none }
+  .photo #space-tools [data-act=save] { padding:0; width:41px; height:41px }
+  .photo #space-tools [data-act=save] .glyph { width:19px; height:19px }
+}
 @media(max-width:760px), (max-aspect-ratio:4/5) {
   #space-tools { left:var(--edge); transform:none }
   #space-tools .small-action,#turn { font-size:12px; padding:0 13px }
@@ -489,7 +631,7 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   #space-tools .small-action,.top-actions #exit-space { padding:0 11px; gap:5px; font-size:12px }
 }
 
-/* Forest ride */
+/* Ride */
 .ride-entry {
   display:inline-flex; align-items:center; justify-content:center; gap:9px;
   height:47px; padding:0 20px; white-space:nowrap; border-radius:40px;
@@ -525,11 +667,40 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
 .preparing #ride-progress {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;font-size:13px;font-weight:510;white-space:nowrap}
 #ride-progress i {width:18px;height:18px;border:2px solid #fff6;border-top-color:white;border-radius:50%;animation:ride-spinner .87s linear infinite}
 @keyframes ride-spinner {to {transform:rotate(360deg)}}
-#ride-tray,#ride-cameras {
+#ride-tray,#ride-cameras,#ride-zones {
   background:#0d110fbe; border:1px solid #ffffff3b; box-shadow:0 6px 24px #0002;
   -webkit-backdrop-filter:blur(24px) saturate(1.35);backdrop-filter:blur(24px) saturate(1.35);
   position:absolute; pointer-events:auto;
 }
+#ride-zones {
+  display:flex;align-items:center;gap:2px;top:var(--top);left:50%;transform:translateX(-50%);
+  border-radius:44px;padding:4px;
+}
+#ride-zones button {
+  color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-width:95px;height:38px;font-size:13px;font-weight:550;white-space:nowrap;border-radius:44px
+}
+#ride-zones button[aria-pressed=true] {color:#121611;background:white}
+#ride-zones button:focus-visible {outline-color:white;outline-offset:1px}
+#ride-zones .glyph {width:19px;height:19px}
+@media(hover:hover) {
+  #ride-zones button:not([aria-pressed=true]):hover {background:#fff2}
+}
+@media(max-width:798px),(max-height:530px) {
+  #ride-zones {padding:3px}
+  #ride-zones button {min-width:76px;gap:5px;height:33px;font-size:12px}
+  #ride-zones .glyph {width:16px;height:16px}
+}
+@media(max-width:648px) and (orientation:portrait) {
+  #ride-zones {top:calc(var(--top) + 52px)}
+  #ride-zones button {min-width:88px;height:36px;font-size:13px}
+}
+@media(max-width:648px) and (orientation:landscape) {
+  #ride-zones {left:46%}
+  #ride-zones button {min-width:60px}
+  #ride-zones .glyph {display:none}
+}
+.ride-clean #ride-zones{display:none}
 #ride-tray {
   bottom:var(--foot);left:50%;transform:translateX(-50%);
   display:flex;align-items:center;gap:2px;border-radius:44px;
@@ -579,19 +750,27 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) #ride-small {bottom:calc(100% + 5px)}
 }
 @media(max-height:530px) and (orientation:landscape) {
-  .riding dialog {width:min(650px,calc(100vw - 54px));padding:16px 21px}
-  .riding dialog h2 {margin-top:0;font-size:21px}
-  .riding dialog .close {right:14px;top:10px}
-  .riding #modal-content {display:grid;grid-template-columns:1.2fr 1fr;column-gap:18px;align-items:center}
-  .riding dialog .thumb {grid-row:1/5;max-height:50dvh;margin:0 auto}
-  .riding dialog .link {min-width:0;margin:0;padding:9px 12px}
-  .riding dialog :is(.primary,.secondary,.quiet) {height:38px;margin-top:5px}
+  dialog {width:min(650px,calc(100vw - 54px));padding:16px 21px}
+  dialog h2 {margin-top:0;font-size:21px}
+  dialog .close {right:21px;top:17px}
+  #modal-content {display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);column-gap:18px;align-items:center}
+  dialog :is(.thumb,.qr) {grid-row:1/7;max-height:54dvh;margin:0 auto}
+  dialog .qr {width:min(202px,54dvh,100%)}
+  dialog .link {min-width:0;margin:0;padding:9px 12px}
+  dialog :is(.primary,.secondary,.quiet) {height:38px;margin-top:5px}
+  dialog p {font-size:13px;margin:2px auto 5px}
+  #modal-content:has(#download) {grid-template-columns:minmax(0,.93fr) minmax(0,1.12fr)}
   #ride-start {height:36px;font-size:12px;padding:0 14px;margin:0}
   .close-up header h1::before { inset:-8px }
   #ride-start .glyph {width:18px}
   #ride-tray {padding:4px 6px 4px 4px;bottom:max(9px,env(safe-area-inset-bottom))}
   #ride-tray button {height:37px;min-width:38px}
   #ride-cameras {bottom:calc(100% + 6px)}
+}
+@media(max-width:572px) and (orientation:landscape) {
+  #choices:has(.switch-keys) .views { gap:1px }
+  #choices:has(.switch-keys) .views button { grid-template-rows:1fr; min-width:31px; font-size:0; align-items:center; gap:0 }
+  #choices:has(.switch-keys) .views canvas { width:min(5.9vw,33px) }
 }
 @media(max-width:540px) and (orientation:landscape) {
   #ride-start {width:40px;height:36px;font-size:0;gap:0;padding:0}

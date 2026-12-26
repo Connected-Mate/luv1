@@ -27,12 +27,13 @@ for(const [id,key,size,quality] of [
   for(let i=0;i<n*n;i++)relief[i*3+2]=rough[i];
   await encode('detail',relief,n,89);
 }
+await encode('barkNormal',await rgb('pine_bark','nor_gl',512),512,84);
 // Two height scans feed the wheel simulation, the ruts and the water shader.
 const data=await Promise.all(['brown_mud_03','muddy_tracks'].map(n=>channel(n,'Displacement',256)));
 await writeFile(output+'bed.bin',Buffer.concat(data));
 
 // Keep foliage cutouts in the alpha channel of the same sample as albedo.
-for (const [id,name,n] of [['fern_02','fern',768],['fir_tree_01','fir',768],['grass_medium_01','grass',512]]) {
+for (const [id,name,n] of [['fern_02','fern',768],['fir_tree_01','fir',768]]) {
   const tree=name==='fir';
   const diffuse=await rgb(id,tree?'twig_diff':'Diffuse',n);
   const alpha=await channel(id,tree?'twig_alpha':'Alpha',n);

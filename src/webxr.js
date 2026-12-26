@@ -1,21 +1,22 @@
-import {DoubleSide, Matrix4, Mesh, MeshBasicMaterial, RingGeometry, Vector3} from 'three';
+import {Matrix4,Vector3} from 'three';
 import {t} from './language.js';
 import {icon} from './icons.js';
 import {trackRoomLight} from './xr-light.js';
+import {footprint,floorLock} from './xr-floor.js';
+import {roomDepth} from './xr-depth.js';
 
 export async function startPlacement(studio,ui) {
   const {overlay,modal}=ui, {renderer,anchor,scene}=studio;
   const session=await navigator.xr.requestSession('immersive-ar',{
-    requiredFeatures:['local','hit-test','dom-overlay'],optionalFeatures:['light-estimation'],domOverlay:{root:overlay},
+    requiredFeatures:['local','hit-test','dom-overlay'],domOverlay:{root:overlay},
+    optionalFeatures:['light-estimation','anchors','depth-sensing'],
+    depthSensing:{usagePreference:['cpu-optimized'],dataFormatPreference:['luminance-alpha','float32'],matchDepthView:true},
   });
-  const lighting=trackRoomLight(session,studio);
+  const lighting=trackRoomLight(session,studio),depth=roomDepth(session,studio),floor=floorLock(studio);
   const tools=overlay.querySelector('#space-tools');
-  const marker=new Mesh(new RingGeometry(.108,.118,64),new MeshBasicMaterial({
-    color:0xffffff,side:DoubleSide,transparent:true,opacity:.93,toneMapped:false,
-  }));
-  marker.rotation.x=-Math.PI*.5; marker.visible=false;
+  const marker=footprint(studio.vehicle.bounds()),viewer=new Vector3(),target=new Vector3();
   scene.add(marker);
-  let source, placed=false, finished=false, homeAngle=0;
+  let source,placed=false,finished=false;
   const camera=studio.camera.clone();
   const controller=new AbortController();
   const listener={signal:controller.signal};
@@ -27,6 +28,7 @@ export async function startPlacement(studio,ui) {
     finished=true;
     controller.abort();
     lighting.dispose();
+    depth.dispose();floor.release();
     source?.cancel();
     renderer.setAnimationLoop(null);
     renderer.xr.enabled=false;
@@ -46,7 +48,7 @@ export async function startPlacement(studio,ui) {
     modal.close();
     if (studio.frame) cancelAnimationFrame(studio.frame);
     studio.frame=0; studio.immersive=true;
-    studio.ground.reflect(renderer,scene,studio.camera,false);
+    studio.ground.reflect(renderer,scene,studio.camera,false,{contrast:.16});
     document.body.classList.add('immersive','scanning');
     anchor.visible=false;
     overlay.addEventListener('beforexrselect',intercept,listener);
@@ -60,11 +62,8 @@ export async function startPlacement(studio,ui) {
     const place=()=>{
       if (!marker.visible || placed) return;
       placed=true;
-      anchor.position.copy(marker.position);
-      const viewer=new Vector3();
-      renderer.xr.getCamera().getWorldPosition(viewer);
-      homeAngle=Math.atan2(viewer.x-marker.position.x,viewer.z-marker.position.z)+.49;
-      anchor.rotation.y=homeAngle;anchor.visible=true;marker.visible=false;
+      floor.place(marker);
+      anchor.visible=true;marker.visible=false;
       angle.value='0';angle.style.setProperty('--value','50%');
       turn.hidden=false; move.hidden=false; button.hidden=true;
       renderer.shadowMap.needsUpdate=true;
@@ -74,14 +73,15 @@ export async function startPlacement(studio,ui) {
     button.addEventListener('click',place,listener);
     move.addEventListener('click',()=>{
       placed=false;anchor.visible=false;
+      floor.release();
       turn.hidden=true;move.hidden=true;button.hidden=false;button.disabled=true;
       button.textContent=scan;
       document.body.classList.add('scanning');
     },listener);
+    const rotation=()=>Number(angle.value)*Math.PI/180;
     angle.addEventListener('input',()=>{
-      anchor.rotation.y=homeAngle+Number(angle.value)*Math.PI/180;
+      floor.turn(rotation());
       angle.style.setProperty('--value',(50+Number(angle.value)/3.6)+'%');
-      renderer.shadowMap.needsUpdate=true;
     },listener);
     renderer.xr.enabled=true;
     renderer.xr.setReferenceSpaceType('local');
@@ -96,26 +96,32 @@ export async function startPlacement(studio,ui) {
       const rayMatrix=new Matrix4().fromArray(pose.transform.matrix);
       studio.ray.ray.origin.setFromMatrixPosition(rayMatrix);
       studio.ray.ray.direction.set(0,0,-1).transformDirection(rayMatrix);
-      const key=studio.pickRay();
+      const key=studio.pickRay(depth.hidden);
       if (key) ui.tap(key);
     },listener);
     renderer.setAnimationLoop((time,frame)=>{
       if (!frame || finished) return;
+      const ref=renderer.xr.getReferenceSpace();
       if (!placed) {
-        const ref=renderer.xr.getReferenceSpace();
         const hits=frame.getHitTestResults(source);
         const horizontal=hits.map(hit=>hit.getPose(ref)).find(pose=>pose && pose.transform.matrix[5]>.93);
-        marker.visible=!!horizontal;
         if (horizontal) {
-          const {x,y,z}=horizontal.transform.position;
-          marker.position.set(x,y+.002,z);
+          target.copy(horizontal.transform.position);
+          const close=marker.visible&&target.distanceTo(marker.position)<.082;
+          marker.position.lerp(target,close?.41:1);
+          renderer.xr.getCamera().getWorldPosition(viewer);
+          marker.rotation.y=Math.atan2(viewer.x-marker.position.x,viewer.z-marker.position.z)+.49;
         }
+        marker.visible=!!horizontal;
         if (button.disabled===marker.visible) {
           button.disabled=!marker.visible;
           button.textContent=marker.visible?t('Placer ici','Place here'):scan;
         }
+      }else {
+        floor.update(frame,ref,rotation());
+        lighting.update(frame,time);
       }
-      if(placed)lighting.update(frame,time);
+      depth.update(frame,placed);
       studio.tick(time);
       renderer.render(scene,camera);
     });

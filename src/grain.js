@@ -62,7 +62,8 @@ export function microNormal(kind) {
   const height=new Float32Array(n*n);
   for(let i=0;i<height.length;i++) {
     const r=data[4*i],g=data[4*i+1],b=data[4*i+2],a=data[4*i+3];
-    height[i]=kind==='cloth'?.37*a+.19*g:kind==='rubber'?.22*g+.16*b:.085*g+.12*b+.03*r;
+    height[i]=kind==='cloth'?.37*a+.19*g:kind==='laminate'?.156*a+.101*g+.061*b:
+      kind==='rubber'?.22*g+.16*b:.032*g+.05*b+.012*r;
   }
   const pixels=new Uint8ClampedArray(n*n*4);
   for(let y=0;y<n;y++)for(let x=0;x<n;x++) {
@@ -73,4 +74,30 @@ export function microNormal(kind) {
     pixels[o]=127.5+k*dx;pixels[o+1]=127.5+k*dy;pixels[o+2]=127.5+k;pixels[o+3]=255;
   }
   return new ImageData(pixels,n,n);
+}
+
+// Match the soft transition and the two lacquer finishes in surface.js.
+// The mask is data, never colour. RealityKit needs an unscaled, single
+// output per scalar texture instead of two channels of one scaled image.
+export function varnish(mask) {
+  const {width:w,height:h,data}=mask;
+  const levels=new Float32Array(w*h),roughness=new ImageData(w,h),metallic=new ImageData(w,h);
+  for(let i=0;i<levels.length;i++){
+    const t=Math.max(0,Math.min(1,(.48-data[4*i+1]/255)/.42));
+    const gloss=levels[i]=t*t*(3-2*t);
+    const o=4*i,r=roughness.data,m=metallic.data;
+    r[o]=r[o+1]=r[o+2]=255*(.357-.228*gloss);
+    m[o]=m[o+1]=m[o+2]=255*(.127+.109*gloss);
+    r[o+3]=m[o+3]=255;
+  }
+  // Reuse the mask's pixels. Its first scanline is at the top, whereas
+  // the tangent frame in USD has +V going up.
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=y*w+x,o=4*i;
+    const dx=.062*(levels[x?i-1:i]-levels[x+1<w?i+1:i]);
+    const dy=.062*(levels[y+1<h?i+w:i]-levels[y?i-w:i]);
+    const f=127.5/Math.hypot(dx,dy,1);
+    data[o]=127.5+f*dx;data[o+1]=127.5+f*dy;data[o+2]=127.5+f;data[o+3]=255;
+  }
+  return {roughness,metallic,normal:mask};
 }

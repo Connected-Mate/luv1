@@ -51,9 +51,33 @@ async function bakeGeometry() {
             p.fromBufferAttribute(pos,i).applyMatrix4(mat).toArray(points,6*i);
             v.fromBufferAttribute(nor,i).applyNormalMatrix(normals).toArray(points,6*i+3);
           }
-          let joint=0;
-          for(let o=mesh;o;o=o.parent)if(o.userData.joint)joint=({left:1,right:2,lid:3})[o.userData.joint];
-          const indices=geo.index?new Uint32Array(geo.index.array):Uint32Array.from({length:pos.count},(_,i)=>i);
+          // Only bake shadows which travel with their receiver. A raised
+          // battery or a rolling brake disc must not carry a dark patch
+          // from the closed seat or the brake pads.
+          let joint=({frontWheel:10,rearWheel:11})[mesh.userData.motion]??0;
+          // A case can be transferred to the lower, wider carrier. Its
+          // mounting feet then slide under the base. The sliders and pulls
+          // run with the zip, independently of the lid.
+          if(mesh.name.startsWith('TrunkLid'))joint=12;
+          if(mesh.name.startsWith('TrunkZipLeft'))joint=13;
+          if(mesh.name.startsWith('TrunkZipRight'))joint=14;
+          if(/^(Duffel|Trunk)MountFront/.test(mesh.name))joint=15;
+          if(/^(Duffel|Trunk)MountRear/.test(mesh.name))joint=16;
+          if(mesh.userData.detail==='RailPlug')joint=17;
+          if(mesh.userData.detail==='GrabRail')joint=18;
+          if(mesh.userData.detail==='CatchLoop')joint=19;
+          if(mesh.userData.detail==='CatchWeb')joint=20;
+          if(mesh.userData.detail==='Divider')joint=21;
+          if(mesh.userData.detail==='FrontBands')joint=22;
+          if(mesh.userData.detail==='Camp'||mesh.userData.detail==='RollBag')joint=23;
+          for(let o=mesh;o&&!joint;o=o.parent)if(o.userData.joint){
+            joint=({SeatCarriage:7,LowerStay:8,UpperStay:9})[o.name]??
+              ({left:1,right:2,lid:3,battery:4,pack:5,stand:6})[o.userData.joint]??0;
+          }
+          // The removable fairing receives occlusion but must not bake its
+          // shadow into the spokes, which are exposed on the trail wheels.
+          const indices=mesh.material.name==='FrontWheelCover'||mesh.userData.detail==='HubCap'?new Uint32Array(0)
+            :geo.index?new Uint32Array(geo.index.array):Uint32Array.from({length:pos.count},(_,i)=>i);
           arrays.push(new Uint32Array([pos.count,indices.length,joint,index++]),points,indices);
         });
         const data=await new Promise((resolve,reject)=>{
@@ -65,7 +89,7 @@ async function bakeGeometry() {
       };
       const baked=new Set();
       for(const options of [
-        {rack:43,racks:44},{saddle:26,tyres:10,fork:7},{panel:21},{panel:22},
+        {rack:43},{racks:44},{saddle:26,tyres:10,fork:7},{panel:21},{panel:22},
         {top:27,floor:29,cargo:31,extra:38},{top:28,shelf:30,cargo:33,extra:39,racks:44},
         {cargo:32,rack:43,extra:40},{cargo:34,rack:43,extra:41},{panel:21,cargo:35},{panel:0,cargo:36},
       ]) {

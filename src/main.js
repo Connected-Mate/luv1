@@ -1,6 +1,7 @@
 import {Studio} from './studio.js';
-import {availableZones, defaults, decode, encode, labels, openingAngles, update, visibleOpening, zones, swatches, closeLabel, isCloseView, viewGroup} from './config.js';
-import {access, allLabel, angles, dimensions, equipment, paintOptions, quickColors, showSteering, specifications} from './panels.js';
+import {Switches,switchLabel} from './switches.js';
+import {availableZones, defaults, decode, encode, labels, openingLabel, openingView, openSides, update, visibleOpening, zones, swatches, closeLabel, isCloseView, isMirror,mirrorAxes,viewGroup,rainCover,luggageOption} from './config.js';
+import {access,allOpen,allLabel,allText,packLabel,angles,dimensions,equipment,paintOptions,quickColors,showAim,showSteering,mirrorTools,specifications} from './panels.js';
 import {guides, markJoints, preview} from './annotations.js';
 import {Space} from './space.js';
 import {RideUI} from './trail/controls.js';
@@ -11,7 +12,8 @@ const $ = s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const {body}=document, drawer=$('#drawer'), content=$('#drawer-content'), choices=$('#choices');
 const pins=$$('.pin'), overlay=$('#overlay'), modal=$('#modal');
 let studio, space, state=decode(location.hash), settled=state, tab='colors', zone='body', view='main';
-let group=0, revision=0, noteTimer=0, saveTimer=0, lastFocus, rideUI;
+let group=0, revision=0, noteTimer=0, saveTimer=0, lastFocus, rideUI, switches;
+let placedMirror=null;
 const inCloseView=()=>isCloseView(studio?.detailKey);
 
 const brand = $('.brand img');
@@ -53,9 +55,9 @@ function restoreFocus(el) {
     $(el.matches('.more')?'.swatch.more':'.finish-title')?.focus({preventScroll:true});
     return;
   }
-  for (const key of ['tone','range','act','joint','view','value']) {
+  for (const key of ['tone','range','act','joint','view','value','switch','optic','aim']) {
     if (!(key in el.dataset)) continue;
-    const attr=key==='value'?`[data-key="${el.dataset.key}"]`:'';
+    const attr=key==='value'?`[data-key="${el.dataset.key}"]:not(.toggle)`:'';
     const root=drawer.hidden?document:content;
     const target=root.querySelector(`${key==='joint'?'.joint ':''}${attr}[data-${key}="${el.dataset[key]}"]:not([hidden])`);
     target?.focus({preventScroll:true});
@@ -70,9 +72,17 @@ function drawChoices() {
   if (!drawer.hidden) return;
   choices.classList.toggle('enter',choices.dataset.kind!==tab);
   choices.dataset.kind=tab;
-  choices.innerHTML=tab==='colors'?quickColors(state,zone):tab==='open'?access(state):studio?.photo ? space.poseControls() : angles(view,viewGroup(studio?.detailKey),state);
+  if(placedMirror&&(studio.photo||studio.immersive)&&state.mirrors){
+    choices.innerHTML=mirrorTools(placedMirror,state,true);
+    showAim(choices,state);restoreFocus(active);
+    return;
+  }
+  const activeView=isMirror(studio?.detailKey)?studio.detailKey:view;
+  choices.innerHTML=tab==='colors'?quickColors(state,zone):tab==='open'?access(state):studio?.photo ? space.poseControls() : angles(activeView,viewGroup(studio?.detailKey),state);
   if (tab==='views' && studio?.config && !studio.photo && !studio.immersive) {
     showSteering(choices,state.steer,studio.detailKey==='cockpit');
+    showAim(choices,state);
+    switches.draw(studio.detailKey);
     for (const btn of $$('[data-view]')) preview(studio,btn.firstChild,btn.dataset.view);
     studio.request();
   }
@@ -101,6 +111,8 @@ function drawPanel(resetScroll=false) {
   restoreFocus(active);
 }
 function panel(mode) {
+  placedMirror=null;
+  studio?.lookInside(null);
   if (mode===body.dataset.drawer) mode=null;
   if(inCloseView())leaveCloseView();
   if(mode!=='palette' && studio?.detailKey)studio.inspect(null,state);
@@ -123,6 +135,8 @@ function panel(mode) {
   studio?.request();
 }
 function selectTab(name) {
+  placedMirror=null;
+  studio?.lookInside(null);
   if(inCloseView()&&(name!=='views'||studio.photo))leaveCloseView();
   if (name==='gear') {panel('gear');return;}
   tab=name;
@@ -164,11 +178,18 @@ function viewLink(key) {
   if(url.href!==location.href)history.replaceState(null,'',url);
 }
 function focusPart(key,direct=false) {
+  if(isMirror(key)&&(studio?.photo||studio?.immersive)&&state.mirrors){
+    if(!drawer.hidden)panel(null);
+    placedMirror=key;drawChoices();
+    $('#a11y').textContent=term(closeLabel(key,state));
+    return;
+  }
   if(!studio?.config || studio.photo || studio.immersive || !isCloseView(key))return;
-  if(key==='phone'&&!state.phone)key='cockpit';
+  if((key==='phone'&&!state.phone)||(isMirror(key)&&!state.mirrors))key='cockpit';
   if(!drawer.hidden)panel(null);
   tooltip(null);
-  const changeStrip=viewGroup(key)!==viewGroup(studio.detailKey);
+  const changeStrip=viewGroup(key)!==viewGroup(studio.detailKey)||key==='stand'||studio.detailKey==='stand'||
+    isMirror(key)||isMirror(studio.detailKey);
   tab='views';view=key;
   studio.inspect(key,state,direct);
   viewLink(key);
@@ -176,6 +197,7 @@ function focusPart(key,direct=false) {
   else {
     for(const b of $$('[data-view]'))b.setAttribute('aria-pressed',b.dataset.view===view);
     showSteering(choices,state.steer,key==='cockpit');
+    switches.draw(key);
   }
   $('#a11y').textContent=term(closeLabel(key,state));
 }
@@ -199,7 +221,11 @@ function direct(key, value) {
   settled=state;
   studio.config=state;
   studio.target[key]=value;
-  studio.current[key]=value;
+  // Dragging the seat slider with the pack up queues the selected angle
+  // until the pack has cleared the latch. Other sliders still track 1:1.
+  if(key==='battery')studio.target.pack=state.pack;
+  if(key==='battery'&&value<64)studio.lookInside(null);
+  if(key!=='battery'||!studio.current.pack)studio.current[key]=value;
   studio.vehicle.pose(studio.current);
   studio.renderer.shadowMap.needsUpdate=true;
   studio.measurePending=true;
@@ -213,6 +239,20 @@ function steer(value){
   else direct('steer',value);
   showSteering(choices,value,studio.detailKey==='cockpit');
   showSteering(content,value,true);
+}
+
+function aim(delta){
+  if(body.dataset.busy==='true')configure(delta,{quiet:true});
+  else {
+    state=settled=studio.config=update(state,delta);
+    studio.vehicle.controls.aim(state);
+    studio.vehicle.root.updateMatrixWorld(true);
+    studio.renderer.shadowMap.needsUpdate=studio.measurePending=true;
+    studio.request();
+    space.invalidate();
+    save(true);
+  }
+  showAim(choices,state);
 }
 
 function save(defer=false) {
@@ -241,7 +281,7 @@ async function configure(changes, {quiet=false, fromLink=false}={}) {
   for(const entry of $$('.ride-entry')) entry.disabled=true;
   $('#share').disabled=$('#place-button').disabled=true;
   try {
-    const ok=await studio.setConfig(state,first);
+    const ok=await studio.setConfig(state,first,rideUI.direct);
     if (!ok || stamp!==revision) return;
     settled=state;
     save(quiet);
@@ -259,7 +299,7 @@ async function configure(changes, {quiet=false, fromLink=false}={}) {
       drawChoices();
     }
     if (tab==='views') drawChoices();
-    if ('panel' in changes) $('#a11y').textContent=state.panel===12?t('Deux portes articulées','Two hinged doors'):t('Panneaux remplacés','Panels replaced');
+    if ('panel' in changes) $('#a11y').textContent=openSides(state)?t('Deux portes articulées','Two hinged doors'):t('Panneaux remplacés','Panels replaced');
   } catch(e) {
     if (stamp!==revision) return;
     console.error('Chargement du modèle',e);
@@ -278,38 +318,57 @@ async function configure(changes, {quiet=false, fromLink=false}={}) {
       if(studio.config && rideUI.direct) {
         rideUI.direct=false;
         rideUI.start(true);
+      }else if(first&&studio.config){
+        const url=new URL(location.href);
+        if(url.searchParams.get('mode')==='place'){
+          // A QR scan opens the choices once. Starting an AR session
+          // still requires a deliberate tap on the receiving device.
+          url.searchParams.delete('mode');
+          history.replaceState(null,'',url);
+          requestAnimationFrame(()=>{if(!modal.open)action('place');});
+        }
       }
     }
   }
 }
 function reveal(key, immediate=false) {
   if (studio.photo || studio.immersive) return;
+  studio.lookInside(null);
   const a=studio.current.az;
-  const [aim,el]=openingAngles[key];
+  const [aim,el]=openingView(key,state);
   const delta=aim*Math.PI/180-a;
   Object.assign(studio.target,{az:a+Math.atan2(Math.sin(delta),Math.cos(delta)),el:el*Math.PI/180,zoom:1,px:0,py:0});
   if (immediate) Object.assign(studio.current,studio.target);
   view='';
-  studio.request();
+  studio.glide(immediate);
 }
 function toggle(key, automatic=false) {
   tooltip(null);
-  if (!studio || !state.panel && key!=='lid') return;
+  if (!studio || (!openSides(state) && (key==='left'||key==='right'))) return;
+  if(key==='battery'&&rainCover(state))return;
+  if(key==='trunk'&&state.extra!==41)return;
   const next=state[key]===100?0:100;
-  if (next && automatic) reveal(key);
+  if(key==='trunk' && next && automatic)studio.lookInside('trunk');
+  else {
+    if(studio.inside!=='trunk'||key!=='trunk')studio.lookInside(null);
+    if (next && automatic)reveal(key);
+  }
   configure({[key]:next});
-  $('#a11y').textContent=term(labels[key])+(next?t(' ouverte',' open'):t(' fermée',' closed'));
+  $('#a11y').textContent=term(openingLabel(key,state))+(next?t(key==='trunk'?' ouvert':' ouverte',' open'):
+    t(key==='trunk'?' fermé':' fermée',' closed'));
 }
 function pickZone(key, expand=false) {
+  studio?.lookInside(null);
   if (availableZones(state).includes(key)) zone=key;
   if(studio?.detailKey)studio.inspect(zone,state);
   tab='colors';
   if (expand && body.dataset.drawer!=='palette') panel('palette');
   else {drawChoices();drawPanel();}
 }
-function tap(key) {
+function tap(key,drag=false) {
+  if(switches.actuate(key,drag))return;
   if (isCloseView(key))focusPart(key);
-  else if(key==='light'||key==='ride')action(key);
+  else if(key==='light'||key==='ride'||key==='park'||key==='pack')action(key);
   else if (key in labels) toggle(key);
   else if (key in zones && !studio.photo && !studio.immersive) {
     pickZone(key);
@@ -319,10 +378,13 @@ function tap(key) {
 function hint(key,x,y) {
   if (body.classList.contains('showcase'))return;
   if (isCloseView(key))tooltip(term(closeLabel(key,state)),x,y);
+  else if(key==='pack')tooltip(packLabel(state),x,y);
   else if(key==='ride')tooltip(t('Démarrer la balade','Start ride'),x,y);
+  else if(key==='park')tooltip(state.stand?t('Replier la béquille','Raise stand'):t('Déployer la béquille','Lower stand'),x,y);
   else if(key==='light')tooltip(state.light?t('Éteindre les feux','Turn lights off'):t('Allumer les feux','Turn lights on'),x,y);
   else if(key==='pullLeft'||key==='pullRight')tooltip(t('Maintenir pour freiner','Hold to brake'),x,y);
-  else if (key in labels) tooltip(hingeText(labels[key],state[key]!==100),x,y);
+  else if(switchLabel(key))tooltip(switchLabel(key),x,y);
+  else if (key in labels) tooltip(hingeText(openingLabel(key,state),state[key]!==100),x,y);
   else if (key in zones && !studio.photo) tooltip(t('Couleur','Colour')+' · '+term(zones[key]),x,y);
   else tooltip(null);
 }
@@ -333,17 +395,34 @@ for (const pin of pins) {
 function action(name,el) {
   switch(name) {
     case 'retry': location.reload(); break;
-    case 'cockpit':focusPart('cockpit');break;
+    case 'cockpit':
+      if(placedMirror){placedMirror=null;drawChoices();}
+      else focusPart('cockpit');
+      break;
     case 'all-views': {
       const previous=viewGroup(studio.detailKey);
       leaveCloseView();drawChoices();
       $('[data-view="'+previous+'"]')?.focus({preventScroll:true});
       break;
     }
-    case 'ride':save();rideUI.start();break;
+    case 'ride':switches.rest();save();rideUI.start();break;
     case 'light':configure({light:1-state.light});break;
+    case 'park':configure({stand:100-state.stand});break;
+    case 'uncover':configure(luggageOption(state,'cover',0));break;
+    case 'pack': {
+      if(rainCover(state))break;
+      if(!state.pack && (el || !state.battery))studio.lookInside('pack');
+      configure({battery:100,pack:100-state.pack});
+      $('#a11y').textContent=state.pack?t('Batterie soulevée','Battery raised'):t('Batterie rangée','Battery lowered');
+      break;
+    }
     case 'straight':configure({steer:50});break;
+    case 'centre-mirror':{
+      const [x,y]=mirrorAxes(placedMirror||studio.detailKey);
+      aim({[x]:50,[y]:50});break;
+    }
     case 'place': case 'share':
+      if(name==='place')studio.lookInside(null);
       if(name==='place' && inCloseView()) {leaveCloseView();drawChoices();}
       save(); space?.action(name,el);
       break;
@@ -356,11 +435,12 @@ function action(name,el) {
     case 'specs': panel('specs');break;
     case 'close':panel(null);break;
     case 'toggle-all': {
-      const n=(state.left===100 && state.right===100 && state.lid===100)?0:100;
+      const n=allOpen(state)?0:100;
       if (!studio.photo && !studio.immersive) n?reveal('left'):resetView();
-      configure({left:n,right:n,lid:n}); break;
+      configure({left:n,right:n,lid:n,battery:n,pack:0,trunk:n}); break;
     }
     case 'reset':
+      switches.rest();
       if (!drawer.hidden) panel(null);
       zone='body';tab='colors';group=0;resetView();
       configure(defaults);
@@ -375,6 +455,8 @@ document.addEventListener('click', e=>{
   tooltip(null);
   const {tab:section,act,joint,tone,key,value,view:angle,lang}=button.dataset;
   if(button.dataset.ride)rideUI.action(button.dataset.ride,button);
+  else if(button.dataset.optic)focusPart(button.dataset.optic);
+  else if(button.dataset.switch)switches.actuate(button.dataset.switch);
   else if (lang) setLanguage(lang);
   else if (section) selectTab(section);
   else if (joint) toggle(joint,!button.classList.contains('pin'));
@@ -387,11 +469,22 @@ document.addEventListener('click', e=>{
   } else if (key==='zone') pickZone(value);
   else if (key) {
     const n=Number(value);
-    const patch={[key]:n};
-    if (['floor','shelf','cargo'].includes(key) && n && state.panel===12) {
+    const carrier=key==='extra'?(button.matches('.toggle')?'cover':'top'):
+      ['deck','panniers'].includes(key)?key:null;
+    const patch=carrier?luggageOption(state,carrier,n):{[key]:n};
+    const cargoView=carrier==='top'?'luggage':carrier||(key==='grab'?'deck':key==='camp'?'camp':null);
+    if(cargoView)studio.lookInside(cargoView);
+    else if(['luggage','deck','panniers','cover','camp'].includes(studio.inside))studio.lookInside(null);
+    if (['floor','shelf','cargo'].includes(key) && n && openSides(state)) {
       patch.left=100; reveal('left');
     }
-    if (key==='top' && n) {patch.lid=100;reveal('lid');}
+    if(['tray','organiser'].includes(studio.inside)&&!['top','extension','divider'].includes(key))studio.lookInside(null);
+    if ((key==='top' && n)||key==='extension'||key==='divider') {
+      patch.lid=100;
+      studio.lookInside(key==='divider'||key==='top'&&n===27?'organiser':'tray');
+    }
+    if(key==='top'&&!n)studio.lookInside(null);
+    if (key==='net') {patch.lid=0;reveal('lid');}
     if (key==='panel') {zone='body'; if (!studio.immersive && !studio.photo) resetView();}
     if (key==='pattern' && n===5 && body.dataset.drawer==='palette') panel('gear');
     configure(patch);
@@ -400,14 +493,21 @@ document.addEventListener('click', e=>{
 function showHinge(e) {
   const key=e.target.dataset.range;
   if (!key || !studio || e.key==='Tab') return;
+  if(key==='trunk'){
+    if(studio.inside!=='trunk')studio.lookInside(key);
+    return;
+  }
+  if(key!=='battery')studio.lookInside(null);
   const side=Math.cos(studio.target.az);
   if ((key==='right' && side>-.25) || (key==='left' && side<.25) ||
+      (key==='battery' && (!state.battery || studio.target.el<.25)) ||
       (key==='lid' && studio.target.el<.37)) reveal(key);
 }
 choices.addEventListener('pointerdown',showHinge);
 choices.addEventListener('keydown',showHinge);
 document.addEventListener('input',e=>{
   const el=e.target;
+  if(el.dataset.aim)aim({[el.dataset.aim]:el.valueAsNumber});
   if(el.hasAttribute('data-steer'))steer(el.valueAsNumber);
   if (el.dataset.pose) space.changePose(el);
   const key=el.dataset.range;
@@ -420,7 +520,15 @@ document.addEventListener('input',e=>{
     el.parentElement.querySelector('.percent').textContent=percent(n);
     el.parentElement.querySelector('button').setAttribute('aria-pressed',n>0);
     const all=$('[data-act=toggle-all]');
-    if (all) all.innerHTML=allLabel(state);
+    if (all) {
+      all.setAttribute('aria-label',allText(state));
+      all.innerHTML=allLabel(state);
+    }
+    const pack=$('.switches [data-act=pack]');
+    if(pack){
+      pack.setAttribute('aria-pressed',!!state.pack);
+      pack.setAttribute('aria-label',pack.dataset.tip=packLabel(state));
+    }
   }
   if (el.id==='picker' || el.id==='hex') {
     const hex=el.value.trim().replace(/^#/,'').toLowerCase();
@@ -435,7 +543,7 @@ document.addEventListener('input',e=>{
   }
 });
 document.addEventListener('change',e=>{
-  if(e.target.hasAttribute('data-steer'))save();
+  if(e.target.hasAttribute('data-steer')||e.target.dataset.aim)save();
   if (e.target.dataset.range || e.target.id==='picker' || e.target.id==='hex') save();
   if (e.target.id==='hex') e.target.value='#'+state[zone];
 });
@@ -470,6 +578,7 @@ function start() {
   localise();
   try {
     studio=new Studio($('#view'),$('#aperture'));
+    switches=new Switches(studio,choices);
     space=new Space(studio,{state:()=>state, note, selectTab, panel, tap, overlay, modal});
     rideUI=new RideUI(studio,{space,panel,note,refresh(){
       localise();drawChoices();drawPanel();
@@ -482,7 +591,8 @@ function start() {
   }
   studio.ontap=tap;
   studio.onsteer=steer;
-  studio.onhome=resetView;
+  studio.onaim=aim;
+  studio.onhome=()=>studio.photo?space.home():resetView();
   studio.onhint=hint;
   studio.onorbit=()=>{
     view='';
@@ -492,9 +602,10 @@ function start() {
     if ($('#measurements')) $('#measurements').innerHTML=dimensions(box);
   };
   studio.onframe=()=>{
+    if(document.documentElement.classList.contains('opening'))document.documentElement.classList.remove('opening');
     body.classList.toggle('close-up',!studio.photo && (studio.current.zoom>1.125 || studio.current.detail>.16));
     if(studio.photo && tab==='views') space.syncPose();
-    markJoints(studio,pins,!!studio.config && !studio.pointer.size && !studio.photo && drawer.hidden && !modal.open && !body.classList.contains('showcase'));
+    markJoints(studio,pins,!!studio.config && !studio.pointer.size && !studio.photo && drawer.hidden && !modal.open && !body.classList.contains('showcase'),tab==='open');
     if (studio.measuring) $('#guides').innerHTML=guides(studio);
   };
   $('#view').addEventListener('webglcontextlost', e=>{

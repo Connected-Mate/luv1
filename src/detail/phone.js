@@ -1,6 +1,6 @@
 import {CanvasTexture,MeshStandardMaterial,SRGBColorSpace} from 'three';
 import {Assembly,bolt} from './parts.js';
-import {screenFinish} from './instruments.js';
+import {battery,screenFinish} from './instruments.js';
 
 // Removable studio accessory. This is a local illustration of the charge
 // screen in the reference photos, with no connection to a phone or vehicle.
@@ -25,16 +25,29 @@ function chargeScreen(plate) {
     for(let i=0;i<4;i++)g.drawImage(plate.image,88,189,304,304);
     g.globalCompositeOperation='source-over';
   }
-  g.fillStyle='#e3f0ff';g.font='600 66px Arial';g.fillText('64',335,743);
-  g.font='600 28px Arial';g.fillText('%',414,741);
-  for(let i=0;i<8;i++){
-    const x=32+i*53;
-    g.fillStyle=i<5?'#5c9fee':'#22344c';
-    g.beginPath();g.roundRect(x,774,45,91,9);g.fill();
-    g.fillStyle=i<5?'#72c6ff':'#2c4465';
-    g.fill(new Path2D(`M${x+5} 860l35 -81v81z`));
+  g.fillStyle='#38465b';g.font='italic 64px Arial';g.fillText('0',298,741);
+  g.fillStyle='#f8fcff';g.font='italic 900 68px Arial';g.fillText(String(battery.range),334,741);
+  g.font='italic 700 24px Arial';g.fillText('km',414,741);
+  const active=Math.round(battery.percent*7/100);
+  // The cut-outs between modules continue the diagonal of the bodywork.
+  for(let i=0;i<7;i++){
+    const x=49+i*58;
+    const on=i<active;
+    g.fillStyle=on?'#83baff':'#213967';
+    g.fill(new Path2D(`M${x+2} 755l-32 99h18l61 -77v-22z`));
+    g.fillStyle=on?'#b8e3ff':'#314d82';
+    g.beginPath();g.roundRect(x,755,47,99,5);g.fill();
+    g.fillStyle=on?'#cff2ff':'#39588f';
+    g.fill(new Path2D(`M${x+3} 849l41 -90v90z`));
   }
+  const label=49+(active-1)*58;
+  g.fillStyle='#d9ebff';g.font='italic 900 30px Arial';g.fillText(String(battery.percent),label-4,889);
+  g.font='bold 17px Arial';g.fillText('%',label+31,880);
   g.fillStyle='#f8fcff';g.beginPath();g.roundRect(153,984,174,6,3);g.fill();
+  return glassScreen(c);
+}
+
+function glassScreen(c){
   const map=new CanvasTexture(c);
   map.flipY=false;map.colorSpace=SRGBColorSpace;map.anisotropy=8;
   const mat=new MeshStandardMaterial({
@@ -43,6 +56,30 @@ function chargeScreen(plate) {
   });
   screenFinish(mat);
   return mat;
+}
+
+// Concentric arcs on the blue lock screen in the organiser photograph.
+// The phone on the bar instead shows the vehicle's range.
+export function idleScreen(){
+  const c=document.createElement('canvas'),g=c.getContext('2d');
+  c.width=480;c.height=1008;
+  g.fillStyle='#050829';g.fillRect(0,0,480,1008);
+  const halo=(x,y,r,s,stops,dy=0)=>{
+    g.save();g.translate(x,y);g.scale(r,s);
+    const fill=g.createRadialGradient(0,dy,0,0,0,1);
+    for(const [t,col] of stops)fill.addColorStop(t,col);
+    g.fillStyle=fill;g.fillRect(-2,-3,4,6);g.restore();
+  };
+  halo(239,424,419,383,[[0,'#0a1028'],[.43,'#267cdc'],[.76,'#1c346c'],[1,'#010931']]);
+  halo(240,265,302,254,[[0,'#20276a'],[.55,'#8fa5da'],[.88,'#101141'],[1,'#01093100']],.48);
+  halo(248,293,289,222,[[0,'#040723'],[.16,'#050826'],[.39,'#0b2b64'],[.65,'#5366bb'],
+    [.796,'#9b9fde'],[.924,'#bfc4fd55'],[1,'#053f9b00']],.63);
+  halo(250,475,128,56,[[0,'#d7cdefea'],[.6,'#a8b1fd73'],[1,'#5976ff00']]);
+  halo(238,769,451,257,[[0,'#020833'],[.43,'#0b103e'],[.81,'#0652a2'],[.88,'#66b2ff'],
+    [.923,'#1756af'],[1,'#070d3f00']]);
+  halo(241,794,262,266,[[0,'#03143a'],[.61,'#011130'],[.78,'#1760af'],[.813,'#b2ccfb'],[1,'#23205300']],-.46);
+  const face=glassScreen(c);face.emissiveIntensity=.652;
+  return face;
 }
 
 function bracket(parts) {
@@ -63,17 +100,17 @@ function bracket(parts) {
   bolt(joint.at(0,0,41.64),7.8,'gunmetal');
   // Lift the phone clear of the opening saddle and offset it to the left
   // for a clear line of sight to the LCD even at the steering limits.
-  const arm=joint.turn(0,0,-8);
+  const arm=joint.turn(0,0,-11.55);
   for(const z of [12.4,27.1]){
-    arm.at(0,60,z).plate('satin',19.8,138.9,5.4,9.82,1.17);
-    arm.at(0,60,z+5.23).plate('joint',8.4,93.15,.42,4.2,.2);
+    arm.at(0,72,z).plate('satin',19.8,162.9,5.4,9.82,1.17);
+    arm.at(0,72,z+5.23).plate('joint',8.4,117.15,.42,4.2,.2);
   }
-  arm.at(0,60,17.4).plate('lever',14.3,94.7,10.4,5.78,.9);
-  const upper=arm.at(0,120,7.2);
+  arm.at(0,72,17.4).plate('lever',14.3,118.7,10.4,5.78,.9);
+  const upper=arm.at(0,144,7.2);
   upper.disk('lever',10.7,35.7,.98);
   upper.at(0,0,31.61).disk('joint',10.92,1.32,.47);
   bolt(upper.at(0,0,36.5),6.8,'gunmetal');
-  const pad=parts.at(-315,1192,81).turn(0,0,27).turn(0,90);
+  const pad=parts.at(-303,1214.25,81).turn(0,0,27).turn(0,90);
   pad.at(0,0,-13).plate('satin',12.61,21.98,15.92,4.25,.78);
   pad.at(0,0,-3.9).disk('joint',16.18,7.2,.39);
   pad.plate('lever',55.8,55.8,10.43,11.31,2.46);
@@ -88,7 +125,13 @@ function bracket(parts) {
 export function phoneKit(parent,plate) {
   const parts=new Assembly('Mount',{screen:chargeScreen(plate),
     glass:new MeshStandardMaterial({name:'Camera lens',color:0x122336,metalness:.51,roughness:.068})});
-  const phone=bracket(parts).label('Phone').at(0,0,13.47).scale(.945);
+  handset(bracket(parts).label('Phone').at(0,0,13.47).scale(.945));
+  const mats=parts.finish(parent);
+  for(const item of parent.children)item.userData.motion='bar';
+  return mats;
+}
+
+export function handset(phone) {
   phone.plate('satin',74.28,151.8,8.73,11.94,1.26,9);
   phone.at(0,0,-.52).plate('shell',72.64,149.98,1.19,11.34,.4,9);
   phone.at(0,0,8.37).plate('recess',72.84,150.39,1.47,11.57,.63,9);
@@ -108,7 +151,10 @@ export function phoneKit(parent,plate) {
     eye.at(0,0,1.51).disk('glass',4.04,.46,.22);
   }
   rear.at(-6.37,-6.92,2.69).disk('enamel',2.81,.43,.18,14);
-  const mats=parts.finish(parent);
-  for(const item of parent.children)item.userData.motion='bar';
-  return mats;
+  const edge=phone.at(0,-75.87,4.33).turn(90);
+  edge.plate('recess',9.36,3.04,.17,1.52,.07,6);
+  for(const side of [-1,1]){
+    for(let i=0;i<6;i++)edge.at(side*(13+i*2.35),0,0).disk('recess',.65,.17,.054,12);
+    bolt(edge.at(side*8.46,0,.031),.72,'gunmetal');
+  }
 }

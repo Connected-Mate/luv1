@@ -1,0 +1,45 @@
+Original procedural environment inspired by the streets and quays of Paris.
+The route, architecture and premises are fictional.
+
+Poly Haven CC0 materials and sky, compiled by tools/paris.mjs
+https://polyhaven.com/license
+Rob Tuytel
+https://polyhaven.com/a/asphalt_02
+Dario Barresi and Charlotte Baglioni
+https://polyhaven.com/a/asphalt_01
+Rob Tuytel
+https://polyhaven.com/a/cobblestone_floor_02
+https://polyhaven.com/a/sandstone_blocks_08
+Dimitrios Savva
+https://polyhaven.com/a/bark_platanus
+Greg Zaal and Jarod Guest
+https://polyhaven.com/a/kloppenheim_06_puresky
+Charlotte Baglioni, Dario Barresi and Rico Cilliers
+https://polyhaven.com/a/concrete_wall_007
+Rob Tuytel
+https://polyhaven.com/a/plastered_wall_03
+Amal Kumar
+https://polyhaven.com/a/worn_mossy_plasterwall
+
+Interiors seen through the glazing
+Oliksiy Yakovlyev
+https://polyhaven.com/a/artist_workshop
+Sergej Majboroda
+https://polyhaven.com/a/decor_shop
+Greg Zaal and Jarod Guest
+https://polyhaven.com/a/warm_restaurant_night
+Jenelle van Heerden
+https://polyhaven.com/a/witsand_woolshop
+Greg Zaal
+https://polyhaven.com/a/wooden_lounge
+https://polyhaven.com/a/reading_room
+https://polyhaven.com/a/lythwood_room
+https://polyhaven.com/a/kiara_interior
+Dimitrios Savva and Jarod Guest
+https://polyhaven.com/a/gear_store
+Greg Zaal and Jarod Guest
+https://polyhaven.com/a/warm_bar
+Oliksiy Yakovlyev
+https://polyhaven.com/a/art_studio
+Sergej Majboroda
+https://polyhaven.com/a/comfy_cafe

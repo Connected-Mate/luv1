@@ -30,21 +30,31 @@ export const colorNames={
   Brume:'Mist',Ardoise:'Slate',Encre:'Ink',Dune:'Dune',Vanille:'Vanilla',Pistache:'Pistachio',
   Mousse:'Moss',Lagune:'Lagoon',Azur:'Sky',Acier:'Steel',Lilas:'Lilac',Carmin:'Carmine',
   Corail:'Coral',Argile:'Clay',Cacao:'Cocoa',Turquoise:'Turquoise',Aluminium:'Aluminium',
-  Titane:'Titanium',Graphite:'Graphite',Citron:'Lemon',Ocre:'Ochre',Pacifique:'Pacific',
+  Titane:'Titanium',Graphite:'Graphite',Citron:'Lemon',Ocre:'Ochre',Pacifique:'Pacific',Olive:'Olive',Saphir:'Sapphire',
 };
 const english={
   ...colorNames,
+  'Porte cargo gauche':'Left cargo panel','Porte cargo droite':'Right cargo panel',
   Panneaux:'Panels',Selle:'Seat',Châssis:'Frame',Intérieur:'Interior',Logo:'Logo',
   Languette:'Pull tab','Sangles avant':'Front straps','Sangle cargo':'Cargo strap',
+  'Sac de bivouac':'Camping roll',
   Organiseur:'Organiser',Plancher:'Floor',Étagère:'Shelf','Panier et poches':'Basket and pockets',
   'Logo du panier':'Basket logo',Bagagerie:'Luggage',
   'Porte gauche':'Left door','Porte droite':'Right door','Trappe supérieure':'Top hatch',
   'Trois quarts':'¾ view','Vue ¾':'¾ view',Gauche:'Left',Droite:'Right',Avant:'Front',Arrière:'Rear',Dessus:'Top',
   Guidon:'Cockpit',Compteur:'Display','Commodo gauche':'Left controls','Commodo droit':'Right controls',
-  'Support de téléphone':'Phone mount',Support:'Mount',Téléphone:'Phone','Tél.':'Phone',
+  'Vue ¾ avant gauche':'¾ view from the front left','Commandes à gauche':'Left controls','Commandes à droite':'Right controls',
+  'Support de téléphone':'Phone mount',Support:'Mount',Téléphone:'Phone',Mobile:'Phone',
+  'Téléphone mobile':'Phone','Ressort d’amortisseur':'Shock absorber spring',
   'Frein avant':'Front brake',Frein:'Brake',Moteur:'Motor',Amortisseur:'Shock absorber',
   Ressort:'Spring',Phare:'Headlight','Feu arrière':'Tail light','Feu AR':'Tail',Détails:'Details',
   Rétroviseurs:'Mirrors',
+  'Rétroviseur gauche':'Left mirror','Rétroviseur droit':'Right mirror',
+  'Béquille centrale':'Centre stand',Béquille:'Stand',Repliée:'Retracted',Déployée:'Deployed',
+  'Profondeur du plateau':'Tray depth',Réduit:'Shallow',Intermédiaire:'Medium',Profond:'Deep',
+  'Filet de la trappe':'Hatch mesh',
+  Séparateur:'Divider','Téléphone en charge':'Charge phone',
+  ...Object.fromEntries(Array.from({length:6},(_,i)=>['Cran '+(i+1),'Slot '+(i+1)])),
   Standard:'Standard',Cargo:'Cargo',Animaux:'Pet','Cadre ouvert':'Open',
   Motif:'Finish',Expressif:'Bold',Équilibré:'Balanced',Subtil:'Subtle',Uni:'Gloss',Mat:'Matte',Transparent:'Clear',
   Pleine:'Solid',Ajourée:'Vented','Partie avant':'Front end',Urbaine:'Urban',Cross:'Cross',
@@ -59,5 +69,7 @@ const english={
 };
 export const term=name=>language==='en'?(english[name]??name):name;
 export function hingeText(label,open) {
+  if(label==='Top case')return open?t('Ouvrir le top case','Open top box'):t('Fermer le top case','Close top box');
+  if(label==='Selle')return open?t('Soulever la selle','Lift seat'):t('Rabaisser la selle','Lower seat');
   return t((open?'Ouvrir la ':'Fermer la ')+label.toLowerCase(),(open?'Open ':'Close ')+term(label).toLowerCase());
 }

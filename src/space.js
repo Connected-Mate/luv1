@@ -2,21 +2,31 @@ import qrcode from 'qrcode-generator';
 import {exportUSDZ} from './export.js';
 import {preview} from './annotations.js';
 import {startPlacement} from './webxr.js';
-import {t,decimal} from './language.js';
+import {initialPose,lens} from './photo-lens.js';
+import {calibrate,scaleName,tool} from './photo-scale.js';
+import {maskEditor,maskName} from './photo-mask.js';
+import {language,t,decimal} from './language.js';
+import {encode} from './config.js';
 import {icon} from './icons.js';
 
 const $ = s=>document.querySelector(s);
 const canPreview=()=>{
   try {return document.createElement('a').relList.supports('ar');} catch {return false;}
 };
-const mobile=()=>/iPhone|iPad|Android|Vision|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints>1;
+const mobile=()=>/iPhone|iPad|Android|Vision|Mobile/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints>0&&matchMedia('(pointer:coarse)').matches);
 const symbols={xr:'ar',photo:'image',copy:'link','native-share':'share',save:'download'};
 const button=(kind,label,style='secondary')=>`<button class="${style}" data-act="${kind}">${symbols[kind]?icon(symbols[kind]):''}${label}</button>`;
 const copyLabel=()=>t('Copier le lien','Copy link');
 
-function makeQR(href) {
+function makeQR(state) {
+  // Only the motorcycle and the active language cross devices.
+  const url=new URL(location.pathname,location.origin);
+  url.searchParams.set('lang',language);
+  url.searchParams.set('mode','place');
+  url.hash=encode(state);
   const qr=qrcode(0,'M');
-  qr.addData(href); qr.make();
+  qr.addData(url.href); qr.make();
   const n=qr.getModuleCount();
   const scale=Math.max(4,Math.floor(640/(n+8)));
   const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
@@ -34,6 +44,28 @@ function saveAs(blob,name) {
   link.download=name; link.href=url;
   document.body.append(link); link.click(); link.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+
+async function encodeView(canvas) {
+  if(globalThis.OffscreenCanvas?.prototype.convertToBlob && globalThis.createImageBitmap){
+    let worker,bitmap;
+    try {
+      bitmap=await createImageBitmap(canvas);
+      worker=new Worker(new URL('./png.js?v='+__PNG_VERSION__,import.meta.url),{type:'module'});
+      const file=await new Promise(resolve=>{
+        worker.onmessage=e=>resolve(e.data);
+        worker.onerror=worker.onmessageerror=()=>resolve(null);
+        worker.postMessage(bitmap,[bitmap]);
+      });
+      if(file)return file;
+    } catch {
+      // Some mobile browsers expose OffscreenCanvas in only one context.
+    } finally {
+      worker?.terminate();
+      bitmap?.close();
+    }
+  }
+  return new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
 }
 
 export class Space {
@@ -80,13 +112,13 @@ export class Space {
     if (!this.studio.config || document.body.dataset.busy==='true') return;
     if (!$('#drawer').hidden) this.ui.panel(null);
     const apple=this.native;
-    const qr=!mobile();
+    const qr=!mobile()&&!this.xr;
     const instructions=apple && !qr ?
       t('Visez le sol. Dans Coup d’œil, ouvrez le menu pour régler les portes et les finitions.','Aim at the floor. Use the Quick Look menu to adjust the doors and finishes.') :
       this.xr?t('Visez le sol. Vous pourrez régler la moto une fois en place.','Aim at the floor. You can customise the bike after placing it.') :
       qr?t('Scannez avec un téléphone compatible pour voir votre LUV1 à taille réelle.','Scan with a compatible phone to see your LUV1 at full size.') :
       t('Pour la réalité augmentée, ouvrez ce lien dans Safari sur iPhone ou dans Chrome sur un appareil compatible.','For AR, open this link in Safari on iPhone or in Chrome on a compatible device.');
-    const thumb=qr?`<img class="qr" alt="${t('Code QR vers votre LUV1','QR code for your LUV1')}" src="${makeQR(location.href)}">`:
+    const thumb=qr?`<img class="qr" alt="${t('Code QR vers votre LUV1','QR code for your LUV1')}" src="${makeQR(this.ui.state())}">`:
       '<canvas class="thumb" width="600" height="354" aria-hidden="true"></canvas>';
     this.dialog(t('Voir chez moi','View in AR'),`${thumb}<p>${instructions}</p>
       ${this.xr?button('xr',t('Placer au sol','Place on floor'),'primary'):''}
@@ -148,35 +180,97 @@ export class Space {
     const url=URL.createObjectURL(file), image=new Image();
     image.src=url;
     try { await image.decode(); } catch(e) { URL.revokeObjectURL(url);throw e; }
+    const calibration=await lens(image,file);
     this.ui.modal.close();
     if (this.image) URL.revokeObjectURL(this.image.src);
     this.image=image;
     const s=this.studio;
-    s.setPhoto(image);
+    s.setPhoto(image,calibration);
+    document.body.style.setProperty('--photo-ratio',calibration.aspect);
     document.body.classList.add('photo');
     $('#backdrop').style.backgroundImage=`url("${url}")`;
     this.previous={...s.target};
-    Object.assign(s.target,{px:0,py:-.05,zoom:.9,az:-.43,el:.22});
+    const pose=initialPose(calibration);
+    Object.assign(s.target,pose);
+    Object.assign(s.current,pose);
+    this.photoTools();
+    this.ui.selectTab('views');
+    this.ui.note(t('Glissez la moto ou utilisez la règle. Votre photo reste sur cet appareil.','Drag the bike or use the ruler. Your photo stays on this device.'),3700);
+    s.request();
+  }
+  photoTools(){
     const tools=$('#space-tools');
     tools.hidden=false;
-    tools.innerHTML=button('save',t('Enregistrer','Save'),'small-action')+button('clean',t('Masquer','Hide'),'small-action');
+    const print=this.studio.room?.print,save=t('Enregistrer','Save');
+    tools.innerHTML=`<button class="small-action" data-act="save" aria-label="${save}" title="${save}">${icon('download')}<span>${save}</span></button>
+    <div class="photo-strip">
+      ${tool('scale',scaleName(),'specs')}
+      ${print?tool('foreground',maskName(),'foreground'):''}
+      ${tool('photo-home',t('Recentrer la moto','Recenter bike'),'reset')}
+      ${tool('clean',t('Masquer les réglages','Hide controls'),'hide')}
+    </div>`;
+    tools.querySelector('[data-act=scale]').setAttribute('aria-pressed',String(!!this.studio.floorLock));
+    tools.querySelector('[data-act=foreground]')?.setAttribute('aria-pressed',String(!!print?.paths?.length));
+  }
+  foreground(){
+    const print=this.studio.room?.print;
+    if(!print||this.cancelEdit)return;
+    if(!$('#drawer').hidden)this.ui.panel(null);
+    this.cancelEdit=maskEditor(this,paths=>{
+      this.cancelEdit=null;
+      if(paths)print.foreground(paths);
+      this.photoTools();
+      $('#space-tools [data-act=foreground]').focus({preventScroll:true});
+      this.studio.request();
+    });
+  }
+  calibrate(){
+    if(!this.image||this.cancelEdit)return;
+    const s=this.studio;
+    document.body.classList.remove('clean');
     this.ui.selectTab('views');
-    this.ui.note(t('Glissez pour déplacer la moto. Ajustez sa taille à la main. La photo reste sur votre appareil.','Drag to move the bike. Adjust its size manually. The photo stays on your device.'),4600);
+    this.cancelEdit=calibrate(this,lock=>{
+      this.cancelEdit=null;
+      if(lock!==undefined){
+        s.floorLock=lock;
+        if(lock){
+          lock.move(s.target);
+          this.ui.note(t('Échelle estimée. Glissez la moto pour la rapprocher ou l’éloigner.',
+            'Scale estimated. Drag the bike to move it closer or farther away.'),3100);
+        }
+      }
+      this.photoTools();
+      this.ui.selectTab('views');
+      $('#space-tools [data-act=scale]').focus({preventScroll:true});
+      s.request();
+    });
+  }
+  home(){
+    const s=this.studio;
+    Object.assign(s.target,initialPose(s.calibration));
+    if(s.floorLock)s.floorLock.move(s.target);
     s.request();
   }
   poseControls() {
     const inDegrees=x=>Math.round(x*180/Math.PI);
     const s=this.studio.target;
-    return `<div class="pose">${[
-      ['az','Rotation',-180,180,inDegrees(Math.atan2(Math.sin(s.az),Math.cos(s.az)))],
-      ['el','Angle',1,89,inDegrees(s.el)],['zoom',t('Taille','Size'),15,350,Math.round(s.zoom*100)],
-    ].map(([key,title,min,max,value])=>`<label>${title}<input type="range" min="${min}" max="${max}"
-      data-pose="${key}" value="${value}" style="--value:${100*(value-min)/(max-min)}%"></label>`).join('')}</div>`;
+    const lock=this.studio.floorLock;
+    const slider=(key,symbol,title,min,max,value)=>`<label><span>${icon(symbol)}${title}</span>
+      <input type="range" min="${min}" max="${max}" data-pose="${key}" value="${value}"
+      style="--value:${100*(value-min)/(max-min)}%"></label>`;
+    return `<div class="pose">
+      ${slider('az','rotate','Rotation',-180,180,inDegrees(Math.atan2(Math.sin(s.az),Math.cos(s.az))))}
+      ${lock?`<button data-act="scale" aria-label="${scaleName()}">${icon('specs')}${decimal(String(lock.cm))} cm</button>`:
+        slider('el','tilt','Angle',1,89,inDegrees(s.el))}
+      ${slider('zoom',lock?'depth':'zoom',lock?t('Distance','Distance'):t('Taille','Size'),
+        15,lock?Math.round(lock.base/lock.near*100):350,Math.round(s.zoom*100))}
+    </div>`;
   }
   changePose(el) {
     const value=el.valueAsNumber, k=el.dataset.pose;
     el.style.setProperty('--value',(100*(value-Number(el.min))/(el.max-el.min))+'%');
-    this.studio.target[k]=k==='zoom'?value/100:value*Math.PI/180;
+    if(k==='zoom'&&this.studio.floorLock)this.studio.floorLock.move(this.studio.target,0,0,value/100);
+    else this.studio.target[k]=k==='zoom'?value/100:value*Math.PI/180;
     this.studio.request();
   }
   syncPose() {
@@ -184,7 +278,9 @@ export class Space {
     for(const el of document.querySelectorAll('[data-pose]')) {
       const k=el.dataset.pose;
       const n=k==='zoom'?s.zoom*100:k==='el'?s.el*180/Math.PI:Math.atan2(Math.sin(s.az),Math.cos(s.az))*180/Math.PI;
-      el.value=String(Math.round(n)); el.style.setProperty('--value',(100*(n-Number(el.min))/(el.max-el.min))+'%');
+      el.value=String(Math.round(n)); el.style.setProperty('--value',(100*(el.valueAsNumber-Number(el.min))/(el.max-el.min))+'%');
+      el.setAttribute('aria-valuetext',k==='zoom'&&this.studio.floorLock?
+        decimal((this.studio.floorLock.base/s.zoom).toFixed(2))+' m':Math.round(n)+(k==='zoom'?' %':'°'));
     }
   }
   async save() {
@@ -192,33 +288,24 @@ export class Space {
     const output=document.createElement('canvas');
     if(s.ride){
       s.ride.capture(output);
-      const file=await new Promise(r=>output.toBlob(r,'image/png'));
+      const file=await encodeView(output);
       if(file)saveAs(file,t('LUV1-Balade.png','LUV1-Ride.png'));
       else this.ui.note(t('Impossible d’enregistrer cette vue.','Could not save this view.'));
       return;
     }
-    const g=output.getContext('2d');
-    const {width:w,height:h}=s.canvas;
-    output.width=w;output.height=h;
-    if (image) {
-      const scale=Math.max(w/image.naturalWidth,h/image.naturalHeight);
-      const iw=scale*image.naturalWidth,ih=scale*image.naturalHeight;
-      g.drawImage(image,(w-iw)/2,(h-ih)/2,iw,ih);
-    } else {
-      const grad=g.createLinearGradient(0,0,0,h);
-      grad.addColorStop(0,'#e6e5e2');grad.addColorStop(1,'#f8f8f6');
-      g.fillStyle=grad; g.fillRect(0,0,w,h);
-    }
-    s.drawStudio(); g.drawImage(s.canvas,0,0);
-    const blob=await new Promise(r=>output.toBlob(r,'image/png'));
+    if (image) s.sampling.photograph(output,image);
+    else s.sampling.poster(output);
+    const blob=await encodeView(output);
     if (blob) saveAs(blob,image?t('LUV1-chez-moi.png','LUV1-at-home.png'):'LUV1.png');
     else this.ui.note(t('Impossible d’enregistrer cette vue.','Could not save this view.'));
   }
   exit() {
     if (this.studio.immersive) {this.session?.end();return;}
     if (!this.image) return;
+    if(this.cancelEdit){this.cancelEdit();return;}
     if (!$('#drawer').hidden) this.ui.panel(null);
     document.body.classList.remove('photo','clean');
+    document.body.style.removeProperty('--photo-ratio');
     $('#backdrop').style.removeProperty('background-image');
     URL.revokeObjectURL(this.image.src);
     this.image=null;
@@ -241,9 +328,17 @@ export class Space {
         break;
       case 'photo':$('#photo-input').click();break;
       case 'save':this.save();break;
+      case 'photo-home':this.home();break;
+      case 'scale':this.calibrate();break;
+      case 'foreground':this.foreground();break;
       case 'xr-quiet': case 'clean':
         if (!$('#drawer').hidden) this.ui.panel(null);
-        el.textContent=document.body.classList.toggle('clean')?t('Réglages','Controls'):t('Masquer','Hide');
+        if(this.image){
+          const clean=document.body.classList.toggle('clean');
+          el.title=clean?t('Réglages','Controls'):t('Masquer les réglages','Hide controls');
+          el.setAttribute('aria-label',el.title);
+          el.innerHTML=icon(clean?'reveal':'hide');
+        }else el.textContent=document.body.classList.toggle('clean')?t('Réglages','Controls'):t('Masquer','Hide');
         break;
       case 'exit-space':this.exit();break;
       case 'xr':

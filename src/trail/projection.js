@@ -6,6 +6,7 @@ import {
 // Weld nearby vertices inside each part, then batch parts by moving pivot.
 // The viewer always draws the full source meshes, even at low resolution.
 export const PROJECTION=11;
+export const REFLECTED=12;
 export function projection(group) {
   const pos=[],tint=[],index=[],p=new Vector3();
   for(const item of group.children){
@@ -13,6 +14,7 @@ export function projection(group) {
     const {geometry:g,material:m,matrix}=item;
     const points=g.attributes.position,remap=new Uint32Array(points.count),cells=new Map();
     const light=m.emissiveIntensity>1?.8:0;
+    const albedo=m.name==='Tire'?.033:1;
     const point=i=>{
       if(remap[i])return remap[i]-1;
       p.fromBufferAttribute(points,i).applyMatrix4(matrix);
@@ -22,7 +24,7 @@ export function projection(group) {
         id=pos.length/3;
         cells.set(key,id);
         pos.push(p.x,p.y,p.z);
-        tint.push(m.color.r+light,m.color.g+light,m.color.b+light);
+        tint.push(m.color.r*albedo+light,m.color.g*albedo+light,m.color.b*albedo+light);
       }
       remap[i]=id+1;
       return id;

@@ -61,7 +61,7 @@ export function localise() {
   $('#place-button').innerHTML=icon('ar')+`<span>${t('Voir chez moi','View in AR')}</span>`;
   for(const entry of document.querySelectorAll('.ride-entry')) {
     entry.innerHTML=icon('ride')+t('Balade','Ride');
-    entry.setAttribute('aria-label',t('Balade en forêt','Forest ride'));
+    entry.setAttribute('aria-label',t('Balade · Forêt ou Paris','Ride · Forest or Paris'));
   }
   $('#exit-space').textContent=t('Quitter','Exit');
   $('#xr-quiet').textContent=t('Masquer','Hide');

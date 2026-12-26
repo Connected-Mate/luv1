@@ -1,8 +1,8 @@
 # ANY LUV1 en 3D
 
-[Studio FR](https://connected-mate.github.io/luv1/?lang=fr) · [English](https://connected-mate.github.io/luv1/?lang=en) · [Coffre ouvert](https://connected-mate.github.io/luv1/?lang=fr#v1.u2s.v2s.w2s) · [Balade tout-terrain](https://connected-mate.github.io/luv1/?mode=ride&lang=fr#v1.h7.ia) · [Forest ride](https://connected-mate.github.io/luv1/?mode=ride&lang=en#v1.h7.ia)
+[Studio FR](https://connected-mate.github.io/luv1/?lang=fr) · [English](https://connected-mate.github.io/luv1/?lang=en) · [Coffre ouvert](https://connected-mate.github.io/luv1/?lang=fr#v1.u2s.v2s.w2s) · [Paris](https://connected-mate.github.io/luv1/?lang=fr&mode=ride&zone=paris) · [Balade tout-terrain](https://connected-mate.github.io/luv1/?mode=ride&lang=fr#v1.h7.ia) · [Forest ride](https://connected-mate.github.io/luv1/?mode=ride&lang=en#v1.h7.ia)
 
-Configurateur indépendant de la moto électrique à coffre central de 120 L. La page affiche directement la moto. On peut la faire pivoter, zoomer et toucher les pièces. Les deux portes standard et la trappe disposent chacune d’un curseur d’ouverture. La fiche technique recalcule l’encombrement de la maquette avec les accessoires montés.
+Configurateur indépendant de la moto électrique à coffre central de 120 L. La page affiche directement la moto. On peut la faire pivoter, zoomer et toucher les pièces. Ouvrez les portes et la trappe, soulevez la selle pour voir la batterie ou réglez la béquille. Les options proposées dépendent de l’équipement monté. La fiche technique recalcule l’encombrement de la maquette avec les accessoires montés.
 
 ## Au guidon
 
@@ -30,14 +30,18 @@ Touchez une roue ou un feu, ou ouvrez **Vues → Détails**. Les cinq cadrages m
 
 ## Voir la moto rouler
 
-**Balade** lance une animation sans pilote sur un chemin forestier. La caméra fait le tour de la moto en 30 secondes et plonge vers la roue arrière au passage d’une flaque. Le lien [Roue au ralenti](https://connected-mate.github.io/luv1/?mode=ride&lang=fr&lens=wheel&rate=0.25&at=8.35#v1.h7.ia) démarre directement à cet endroit avec la fourche Cross et les pneus tout-terrain. Si la réduction des animations est activée sur l’appareil, les liens s’ouvrent en pause.
+Dans **Balade**, choisissez **Forêt** ou **Paris** en haut de l’écran. Vous gardez la moto, la caméra et la vitesse de lecture. En changeant de zone, vous reprenez la balade à l’endroit où vous l’aviez laissée.
+
+**[Paris](https://connected-mate.github.io/luv1/?lang=fr&mode=ride&zone=paris)** suit un circuit fictif de 431 m en une minute, des quais aux rues commerçantes. La moto ralentit et s’incline dans les virages. Les pneus passent de l’asphalte mouillé aux pavés. Pour voir la direction et les mouvements de suspension, essayez la [vue au guidon](https://connected-mate.github.io/luv1/?lang=fr&mode=ride&zone=paris&lens=cockpit).
+
+**Forêt** suit un chemin boueux. La caméra fait le tour de la moto en 30 secondes et plonge vers la roue arrière au passage d’une flaque. Le lien [Roue au ralenti](https://connected-mate.github.io/luv1/?mode=ride&lang=fr&lens=wheel&rate=0.25&at=8.35#v1.h7.ia) démarre directement à cet endroit avec la fourche Cross et les pneus tout-terrain. Si la réduction des animations est activée sur l’appareil, les liens s’ouvrent en pause.
 
 - **Cinéma** propose aussi les vues profil, avant, arrière et roue. Faites glisser la moto pour placer la caméra librement, puis pincez ou utilisez la molette pour zoomer. La touche Début reprend le mouvement de caméra.
-- **1×** passe à la moitié puis au quart de la vitesse. Le haut-parleur active les bruits de forêt, de roulement et d’eau. Le son reste facultatif. La barre d’espace commande la lecture lorsque la scène a le focus.
-- **Partager** conserve la configuration, le moment, la caméra, la vitesse et la pause. **Enregistrer la vue** produit une image PNG sans interface.
+- **1×** passe à la moitié puis au quart de la vitesse. Le haut-parleur active les sons d’ambiance, de roulement et d’eau. Le son reste facultatif. La barre d’espace commande la lecture lorsque la scène a le focus.
+- **Partager** conserve la zone, la configuration, le moment, la caméra, la vitesse et la pause. **Enregistrer la vue** produit une image PNG sans interface.
 - **Studio** ou Échap ramène à la moto propre avec ses réglages d’ouverture. Les compartiments se ferment temporairement pendant la balade.
 
-La conduite sans pilote est une mise en scène 3D. Elle ne représente aucune fonction de conduite autonome du LUV1. Le relief et les réactions des suspensions sont illustratifs. La forêt et les projections restent dans la balade, y compris si l’on revient au studio pour lancer la réalité augmentée ou produire un USDZ.
+La conduite sans pilote est une mise en scène 3D. Elle ne représente aucune fonction de conduite autonome du LUV1. Le relief et les réactions des suspensions sont illustratifs. Les décors et les projections restent dans la balade, y compris si l’on revient au studio pour lancer la réalité augmentée ou produire un USDZ.
 
 ## Essayer la moto chez soi
 
@@ -56,7 +60,7 @@ Drag a grip to steer, or use the slider beneath the cockpit views. Tap the handl
 
 Drag to rotate, pinch or scroll to zoom. Select the multicolour swatch, choose a part and tap the magnifier to inspect its finish. The temporary inspection pose does not alter the saved configuration. Use **Openings** to position each door and the hatch. The ruler shows the dimensions of your build.
 
-Select **Ride** to watch your build move along a muddy forest trail. Use **Cinema** for camera angles, drag for a free orbit, or open the [rear wheel in slow motion](https://connected-mate.github.io/luv1/?mode=ride&lang=en&lens=wheel&rate=0.25&at=8.35#v1.h7.ia). Tap **1×** for half or quarter speed and the speaker to enable sound. Share a moment or save a still image. **Studio** brings back the clean bike and your door settings. The riderless sequence is a visual simulation. It makes no claim about autonomous driving or real-world performance.
+Select **Ride** and switch between **Forest** and **[Paris](https://connected-mate.github.io/luv1/?lang=en&mode=ride&zone=paris)**. The city follows a fictional one-minute route over wet asphalt and cobblestones. Each location remembers where you left off during a ride. Use **Cinema** for camera angles, drag for a free orbit, or open the [rear wheel in slow motion](https://connected-mate.github.io/luv1/?mode=ride&lang=en&lens=wheel&rate=0.25&at=8.35#v1.h7.ia). Tap **1×** for half or quarter speed and the speaker to enable sound. Share a moment or save a still image. **Studio** brings back the clean bike and your door settings. The riderless sequence is a visual simulation. It makes no claim about autonomous driving or real-world performance.
 
 Choose **View in AR** on a compatible phone. In Safari, use **Place at full size** and the Quick Look configuration menu. On compatible WebXR devices, aim at the floor and choose **Place here**. You can also try a photo and adjust the scale manually. The photo stays on your device. The viewer is independent of ANY Mobility. Dimensions and finishes are indicative.
 
@@ -68,17 +72,19 @@ Les géométries sont conservées en mètres avec les pivots et pistes de rotati
 
 La plage de braquage du studio est limitée à 15° de chaque côté pour préserver les 55° d’ouverture de la trappe sur les deux selles. Ces angles décrivent la maquette. La forme du bras déporté et l’affichage du téléphone sont des interprétations visuelles. Aucun appairage n’est nécessaire. Dans le studio, chaque rétroviseur montre la selle et la bagagerie depuis sa propre position. Dans le fichier Apple, le verre utilise les reflets fournis par la visionneuse.
 
-Le guidon central et sa potence viennent de la maquette ANY. Les [pièces détaillées](src/detail/) remplacent les commandes simplifiées. La [vue du conducteur](https://www.datocms-assets.com/196652/1776068846-cha04930.jpg), le [détail des commandes](https://www.datocms-assets.com/196652/1775747384-cha03855.jpg) et la [vue de face](https://www.datocms-assets.com/196652/1775744605-cha04821.jpg) ont servi de références. L’écran LCD, les symboles et les cotes des pièces ajoutées sont reconstitués. La charge illustrée de 64 % ne provient d’aucune batterie connectée. Le fichier USDZ montre la moto à l’arrêt. Les coutures suivent la géométrie de la selle et de la trappe.
+Le guidon central et sa potence viennent de la maquette ANY. Les [pièces détaillées](src/detail/) remplacent les commandes simplifiées. La [vue du conducteur](https://www.datocms-assets.com/196652/1776068846-cha04930.jpg), le [détail des commandes](https://www.datocms-assets.com/196652/1775747384-cha03855.jpg) et la [vue de face](https://www.datocms-assets.com/196652/1775744605-cha04821.jpg) ont servi de références. L’écran LCD, les symboles et les cotes des pièces ajoutées sont reconstitués. La charge illustrée de 52 % ne provient d’aucune batterie connectée. Le fichier USDZ montre la moto à l’arrêt. Les coutures suivent la géométrie de la selle et de la trappe.
 
 Les [détails du frein avant et du moteur](https://www.datocms-assets.com/196652/1775747368-cha03941.jpg) et la [vue du moyeu opposé](https://www.datocms-assets.com/196652/1776068927-cha04451.jpg) guident la modélisation des fixations, des durites, des ailettes et de l’amortisseur. Les inscriptions des pneus reprennent les dimensions de la fiche technique et restent propres au rendu web. Les éléments d’une même roue tournent ensemble. Les étriers suivent les mouvements de suspension.
 
 Le studio combine la lumière de [Studio Small 09 de Sergej Majboroda](https://polyhaven.com/a/studio_small_09), diffusé par Poly Haven sous [CC0](https://polyhaven.com/license), et des sources simulées. Les ombres de proximité suivent les éléments mobiles. La selle, les tissus, la peinture et les pneus utilisent des microreliefs à l’échelle de la maquette.
 
-La balade combine les relevés [Brown Mud 03](https://polyhaven.com/a/brown_mud_03) et [Muddy Tracks](https://polyhaven.com/a/muddy_tracks) avec la lumière de [Misty Pines](https://polyhaven.com/a/misty_pines). Le sol, la position des roues, les éclaboussures et le son partagent les mêmes mesures de hauteur. Les traces et les reflets dans les flaques sont calculés dans le navigateur. Les maillages simplifiés servent uniquement aux ombres et aux reflets. Les bruitages ont été créés avec Sound, montés en boucles puis mixés à la lecture. Voir les [crédits du décor](licenses/Forest.txt).
+Le quartier parisien est modélisé pour cette balade. Les vitrines, les immeubles, les voitures et les rues sont fictifs. L’éclairage indirect est précalculé, les reflets au sol suivent la caméra. Voir les [crédits des matériaux de Paris](licenses/Paris.txt).
+
+La forêt combine les relevés [Brown Mud 03](https://polyhaven.com/a/brown_mud_03) et [Muddy Tracks](https://polyhaven.com/a/muddy_tracks) avec la lumière de [Misty Pines](https://polyhaven.com/a/misty_pines). Le sol, la position des roues, les éclaboussures et le son partagent les mêmes mesures de hauteur. Les traces et les reflets dans les flaques sont calculés dans le navigateur. Les maillages simplifiés servent uniquement aux ombres et aux reflets. Les bruitages ont été créés avec Sound, montés en boucles puis mixés à la lecture. Voir les [crédits du décor](licenses/Forest.txt).
 
 Sur les appareils WebXR qui proposent [l’estimation de la lumière ambiante](https://www.w3.org/TR/webxr-lighting-estimation-1/), les ombres et la couleur de la lumière s’adaptent à la pièce. Quand l’appareil fournit aussi les reflets, le studio ajuste leur netteté selon la finition de chaque pièce. Ces calculs restent sur le téléphone. Si ces données manquent, la moto conserve son éclairage de studio. Le fichier USDZ emporte les textures de relief, les finitions et les variantes. Le système Apple applique son propre éclairage.
 
-La [fiche constructeur de décembre 2026](https://www.datocms-assets.com/196652/1796986174-any_luv1_specsheet_december_2026_v4-1_print.png) indique 220 × 72 × 127 cm hors rétroviseurs. La maquette par défaut mesure environ 214 × 84 × 129 cm avec les rétroviseurs, 214 × 76 × 127 cm sans. Les mesures de la maquette et l’affichage en réalité augmentée sont indicatifs. Le modèle de série peut évoluer.
+La [fiche constructeur de décembre 2026](https://www.datocms-assets.com/196652/1796986174-any_luv1_specsheet_december_2026_v4-1_print.png) indique 220 × 72 × 127 cm hors rétroviseurs. La maquette par défaut mesure environ 214 × 78 × 128 cm avec les rétroviseurs, 214 × 78 × 127 cm sans. Les mesures de la maquette et l’affichage en réalité augmentée sont indicatifs. Le modèle de série peut évoluer.
 
 ## Développement
 
@@ -96,7 +102,7 @@ Le serveur de développement écoute sur [127.0.0.1:8021](http://127.0.0.1:8021)
 
 Sur macOS 15 ou ultérieur avec le SDK Apple, télécharger l’USDZ de la version standard fermée en français ou en anglais et lancer `swift tests/realitykit.swift /chemin/vers/ANY-LUV1.usdz`. Ce test charge le catalogue natif de RealityKit et vérifie l’échelle de départ, les ouvertures, le braquage et le retrait des rétroviseurs et du pare-brise. Sur un export équipé du téléphone, il vérifie aussi le retrait du téléphone seul puis celui de son support.
 
-Le site statique est compilé depuis `src/` dans `docs/`. GitHub Pages publie ce dossier sur la branche `main`. Le rendu WebGL s’arrête au repos. La création USDZ utilise un worker chargé à la demande. Le décor est chargé à l’ouverture de la balade. Les trois MP3 sont demandés uniquement après activation du haut-parleur et la sortie libère le contexte audio. Les [licences des bibliothèques et de la police](docs/licenses.txt) sont livrées avec le site.
+Le site statique est compilé depuis `src/` dans `docs/`. GitHub Pages publie ce dossier sur la branche `main`. Le rendu WebGL s’arrête au repos. La création USDZ utilise un worker chargé à la demande. Le décor est chargé à l’ouverture de la balade. Les trois pistes de la balade sont demandées uniquement après activation du haut-parleur et la sortie libère le contexte audio. Les [licences des bibliothèques et de la police](docs/licenses.txt) sont livrées avec le site.
 
 ### Recalcul facultatif de l’éclairage
 
