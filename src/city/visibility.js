@@ -7,7 +7,7 @@ import {fronts} from './layout.js';
 function barriers(lots){
   const list=[];
   for(const s of fronts){
-    const row=lots.filter(l=>l.edge===s);
+    const row=lots.filter(l=>l.edge===s.id);
     if(!row.length||s.length<3.41)continue;
     const inset=1.047;
     const a=s.at(1.24,-inset),b=s.at(s.length-1.24,-inset);
@@ -58,7 +58,7 @@ function rows(mesh){
   const corners=[],spheres=[];
   const tmp=new Matrix4(),range=new Box3();
   const geometry=mesh.geometry;
-  geometry.computeBoundingBox();
+  if(!geometry.boundingBox)geometry.computeBoundingBox();
   const starts=mesh.userData.batches;
   for(let i=0;i<starts.length;i++){
     const start=starts[i],end=starts[i+1]??mesh.count,bounds=new Box3();
@@ -72,14 +72,16 @@ function rows(mesh){
   mesh.frustumCulled=false;
   const previous=Int32Array.from(spheres,(_,i)=>i);
   return (view,hidden)=>{
-    let count=0,dirty=false;
+    let count=0,first=-1,last;
     for(let j=0;j<corners.length;j++){
       const {start,end,bounds}=corners[j];
       if(!view.intersectsBox(bounds)||hidden(bounds))continue;
       for(let i=start;i<end;i++){
         if(!view.intersectsSphere(spheres[i]))continue;
         if(previous[count]!==i){
-          previous[count]=i;dirty=true;
+          previous[count]=i;
+          if(first<0)first=count;
+          last=count;
           for(let k=0;k<16;k++)matrix.array[16*count+k]=transforms[16*i+k];
           for(let k=0;k<3;k++)colour.array[3*count+k]=tints[3*i+k];
         }
@@ -88,7 +90,12 @@ function rows(mesh){
     }
     mesh.visible=count>0;
     mesh.count=count;
-    if(dirty)matrix.needsUpdate=colour.needsUpdate=true;
+    if(first>=0){
+      const size=last-first+1;
+      matrix.addUpdateRange(first*16,size*16);
+      colour.addUpdateRange(first*3,size*3);
+      matrix.needsUpdate=colour.needsUpdate=true;
+    }
   };
 }
 
@@ -98,7 +105,7 @@ export function quarter(group,plots){
   for(const mesh of group.children){
     if(mesh.isInstancedMesh&&mesh.userData.batches)templates.push(rows(mesh));
     else if(mesh.isMesh&&!mesh.isInstancedMesh&&mesh.matrixAutoUpdate===false){
-      mesh.geometry.computeBoundingBox();
+      if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
       solids.push(mesh);
     }
   }

@@ -1,5 +1,5 @@
 import {build} from 'esbuild';
-import {mkdir, copyFile, readFile, readdir, writeFile, cp} from 'node:fs/promises';
+import {mkdir, copyFile, readFile, readdir, writeFile, cp, unlink} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {assetURL} from './src/sources.js';
 
@@ -14,27 +14,48 @@ const bundle = async (input, output, options={}) => {
 };
 const worker = await bundle('src/usd-worker.js', 'docs/usd.js');
 const encoder = await bundle('src/png-worker.js', 'docs/png.js');
-const environment=[];
+const versions={};
 for(const name of ['forest','paris']) {
   const files=(await readdir('src/'+name)).filter(file=>/\.(webp|bin|mp3)$/.test(file)).sort();
-  for(const file of files)environment.push(readFile('src/'+name+'/'+file));
+  for(const file of files)versions[name+'/'+file]=hash(await readFile('src/'+name+'/'+file));
   await cp('src/'+name,'docs/'+name,{recursive:true});
 }
-const trailVersion=hash(Buffer.concat(await Promise.all(environment)));
 const probe=await readFile('src/studio.bin');
 const files=(await readdir('src/light')).filter(name=>name.endsWith('.bin')).sort();
-const lightVersion=hash(Buffer.concat([probe,...await Promise.all(files.map(name=>readFile('src/light/'+name)))]));
+versions['studio.bin']=hash(probe);
+for(const file of files)versions['light/'+file]=hash(await readFile('src/light/'+file));
 await writeFile('docs/studio.bin',probe);
 await cp('src/light','docs/light',{recursive:true});
-const main = await bundle('src/main.js', 'docs/app.js', {define:{
+// Keep the initial studio independent of the two rides and the USDZ tools.
+// All chunks stay next to index.html for project subpaths on GitHub Pages.
+const app=await build({entryPoints:{app:'src/main.js','city-worker':'src/city/worker.js'},outdir:'docs',chunkNames:'part-[hash]',
+  format:'esm',target:['es2022','safari16.4'],bundle:true,splitting:true,metafile:true,
+  minify:true,legalComments:'inline',define:{
   __PNG_VERSION__:JSON.stringify(encoder),
-  __USD_VERSION__:JSON.stringify(worker),__LIGHT_VERSION__:JSON.stringify(lightVersion),__TRAIL_VERSION__:JSON.stringify(trailVersion),
+  __USD_VERSION__:JSON.stringify(worker),__ASSET_VERSIONS__:JSON.stringify(versions),
 }});
+const outputs=app.metafile.outputs;
+for(const file of await readdir('docs')){
+  if(/^part-[A-Z0-9]{8}\.js$/.test(file)&&!outputs['docs/'+file])await unlink('docs/'+file);
+}
+const main=hash(await readFile('docs/app.js'));
+const city=hash(await readFile('docs/city-worker.js'));
+const preload=new Set();
+function visit(path){
+  for(const entry of outputs[path].imports){
+    if(entry.kind!=='import-statement'||entry.external||preload.has(entry.path))continue;
+    preload.add(entry.path);visit(entry.path);
+  }
+}
+visit('docs/app.js');
+const modules=[...preload].map(file=>`<link rel="modulepreload" href="${file.slice(5)}">`).join('\n  ');
 const css = await bundle('src/style.css', 'docs/style.css', {external:['*.woff2']});
 const still=await readFile('src/opening.webp');
 const metrics=JSON.parse(await readFile('src/opening.json','utf8'));
 await writeFile('docs/opening.webp',still);
 const page = (await readFile('src/index.html','utf8')).replace('app.js?v=build','app.js?v='+main)
+  .replace('<!-- modules -->',modules)
+  .replace('<script type="module"',`<script data-city-worker="city-worker.js?v=${city}" type="module"`)
   .replace('opening.webp?v=build','opening.webp?v='+hash(still))
   .replace('opening-width',metrics.width).replace('opening-height',metrics.height).replace('opening-aspect',metrics.aspect)
   .replace('base-frame.glb',assetURL(5))

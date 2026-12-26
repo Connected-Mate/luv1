@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { assetURL } from './sources.js';
 import { parts } from './config.js';
+import {asset,download,unpack} from './assets.js';
 import {prepareSurface} from './surface.js';
 import {cockpit} from './detail/cockpit.js';
 import {phoneKit} from './detail/phone.js';
@@ -51,10 +52,8 @@ const cache = new Map();
 const baked=new Set([5,6,7,10,11,12,21,22,23,26,27,28,29,30,31,32,33,34,35,36,38,39,40,41,42,43,44]);
 
 async function cavity(id) {
-  if (!baked.has(id) || !('DecompressionStream' in globalThis)) return null;
-  const file=await fetch(new URL('./light/'+id+'.bin?v='+__LIGHT_VERSION__,import.meta.url));
-  if (!file.ok) return null;
-  return new Uint8Array(await new Response(file.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  if (!baked.has(id))return null;
+  return unpack(asset('light/'+id+'.bin'));
 }
 
 function illuminate(group,data) {
@@ -119,14 +118,18 @@ function fitPhone(base,level) {
   }
 }
 
+async function model(url){
+  return loader.parseAsync(await download(url),new URL('.',url).href);
+}
+
 function loadPart(id) {
   return resource(id, async url => {
     const [gltf,light] = await Promise.all([
-      id===21?loader.loadAsync(url).then(({scene})=>cargoPanels(scene)):
+      id===21?model(url).then(({scene})=>cargoPanels(scene)):
         id===31?loadPart(12).then(pouches):
         id===32?petBag():id===34?cargoHooks():id===35?cargoBag():
         id===39?panniers():id===40?duffel():id===41?topBox():
-        id===10||id===11?tyreSet(id===10):loader.loadAsync(url),cavity(id).catch(()=>null),
+        id===10||id===11?Promise.resolve().then(()=>tyreSet(id===10)):model(url),cavity(id).catch(()=>null),
     ]);
     const group = gltf.scene;
     group.userData.part = id;

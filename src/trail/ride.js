@@ -1,4 +1,4 @@
-import {DirectionalLight,HemisphereLight,PerspectiveCamera,Scene,Vector3} from 'three';
+import {DirectionalLight,HemisphereLight,PerspectiveCamera,Quaternion,Scene,Vector3} from 'three';
 import {SPEED,clamp,lane,smooth,wrap,mix} from './track.js';
 import {landscape,skyDome} from './world.js';
 import {terrain} from './terrain.js';
@@ -11,11 +11,11 @@ import {roadSpray} from '../city/sheen.js';
 import {Director} from './director.js';
 import {Foley} from './foley.js';
 import {PROJECTION,REFLECTED} from './projection.js';
-import {paris} from '../city/world.js';
 
-export async function makeRide(studio,signal,zone='forest') {
+export async function makeRide(studio,signal,load=landscape) {
   const {renderer}=studio;
-  const world=await (zone==='paris'?paris:landscape)(renderer,signal,studio.config.tyres===10);
+  if(signal.aborted)return;
+  const world=await load(renderer,signal,studio.config.tyres===10);
   if(signal?.aborted){world.dispose();return;}
   const ride=new Ride(studio,world);
   const previous=renderer.getRenderTarget();
@@ -42,6 +42,7 @@ class Ride {
     this.world=world;
     this.zone=world.city?'paris':'forest';
     this.scene=new Scene();
+    this.scene.matrixWorldAutoUpdate=false;
     this.scene.environment=world.environment.texture;
     this.scene.environmentIntensity=.668;
     this.camera=new PerspectiveCamera(28,1,.04,world.city?340:85);
@@ -103,6 +104,35 @@ class Ride {
     const dx=x-rect.x-(1+p.x)*rect.width/2,dy=y-rect.y-(1-p.y)*rect.height/2;
     return Math.abs(dx)<Math.max(23,.031*unit)&&Math.abs(dy)<Math.max(23,.041*unit);
   }
+  viewpoint(){
+    const c=this.camera;
+    return {shot:{...this.director.current},fov:c.fov,steer:this.motion.steer,
+      local:this.bike.body.matrixWorld.clone().invert().multiply(c.matrixWorld)};
+  }
+  matchView(view){
+    const d=this.director;
+    d.current={...view.shot};
+    if(d.mode!=='orbit')d.switchTo(d.mode);
+    this.match={...view,elapsed:0,parked:!this.playing,initial:d.from};
+  }
+  alignCamera(dt){
+    const c=this.camera,m=this.match;
+    if(!m.delta){
+      // Express the previous lens relative to the chassis rather than the
+      // ground. Cambers, steering and the two suspension poses can differ.
+      this.bike.body.updateWorldMatrix(true,false);
+      const start=m.local.premultiply(this.bike.body.matrixWorld);
+      m.delta=new Vector3().setFromMatrixPosition(start).sub(c.position);
+      m.turn=new Quaternion().setFromRotationMatrix(start).multiply(c.quaternion.clone().invert());
+      m.angle=m.fov-c.fov;
+    }
+    m.elapsed+=dt;
+    const weight=1-smooth(0,.61,m.elapsed);
+    c.position.addScaledVector(m.delta,weight);
+    c.quaternion.premultiply(new Quaternion().slerp(m.turn,weight));
+    c.fov+=weight*m.angle;
+    if(!weight)this.match=null;
+  }
   frameCamera(pose,dt){
     const c=this.camera,w=this.w,h=this.h;
     const city=this.world.city;
@@ -150,10 +180,11 @@ class Ride {
     // At riding distance keep the path in focus as well as the bars.
     const opening=city?mix(.00305,.0072,smooth(.74,1.104,shot.zoom)):.0115;
     this.optics.uniforms.aperture.value=mix(opening,.00175,r)+.0065*dial;
+    if(this.match)this.alignCamera(dt);
     c.updateProjectionMatrix();c.updateMatrixWorld();
   }
   render(timestamp) {
-    if(document.hidden)return;
+    if(document.hidden||this.revealing)return;
     const first=this.last===undefined;
     const dt=this.last?clamp((timestamp-this.last)/1000,0,.079):0;
     if(this.playing&&!this.suspended) {
@@ -171,12 +202,14 @@ class Ride {
     this.last=timestamp;
     this.fit();
     if(!this.w || !this.h)return;
-    this.draw(this.suspended?0:dt);
+    const held=this.match?.parked&&!this.playing&&this.director.from===this.match.initial;
+    if(this.match&&!held)this.match.parked=false;
+    this.draw(this.suspended||held?0:dt);
     // On a cold mobile GPU, uploading the first tile can occupy several
     // animation frames. Start the clock when it is on screen so the
     // second frame does not jump half a metre down the track.
     if(first)this.last=Math.max(timestamp,performance.now()-8);
-    if(!this.suspended && (this.playing||this.director.from))this.studio.request();
+    if(!held&&!this.suspended && (this.playing||this.director.from||this.match))this.studio.request();
   }
   capture(output,thumbnail=false) {
     const {canvas}=this.studio;
@@ -191,7 +224,14 @@ class Ride {
   }
   draw(dt) {
     const {renderer,canvas}=this.studio;
-    const d=SPEED*this.time,pose=this.world.track.pose(d);
+    const d=SPEED*this.time;
+    let pose=this.world.track.pose(d);
+    // Keep the grips and instrument aligned with the chassis through the
+    // dissolve, even when the new road starts on a bend.
+    if(this.match){
+      const blend=smooth(0,.61,this.match.elapsed+dt);
+      pose={...pose,steer:mix(this.match.steer,pose.steer,blend)};
+    }
     const u=this.world.uniforms;
     this.motion=pose;
     this.spray.shutter.value=this.playing?this.speed:0;
@@ -208,6 +248,8 @@ class Ride {
     }
     this.optics.uniforms.screen.value.set(canvas.width,canvas.height);
     this.bike.move(pose,d);
+    // One world transform pass shared by mirrors, reflections and the main lens.
+    this.scene.updateMatrixWorld();
     this.frameCamera(pose,dt);
     const {rider,dial}=this.director.current;
     this.rearView?.render(this,rider-dial);

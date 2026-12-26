@@ -1,12 +1,10 @@
 // Fetch nothing and never create an audio context until the listener opts in.
 // Two rolling contacts have independent pan, pitch and water level. Pausing,
 // sharing, changing tabs and leaving the ride silence the whole mix.
-const file=name=>new URL('./forest/'+name+'.mp3?v='+__TRAIL_VERSION__,import.meta.url);
+import {asset,download} from '../assets.js';
 
 async function samples(context,name,signal) {
-  const res=await fetch(file(name),{signal});
-  if(!res.ok)throw Error('Missing audio');
-  return context.decodeAudioData(await res.arrayBuffer());
+  return context.decodeAudioData(await download(asset('forest/'+name+'.mp3'),signal));
 }
 
 function track(context,buffer,out,offset) {
@@ -79,7 +77,7 @@ export class Foley {
   }
   update(ride) {
     if(!this.wheels)return;
-    this.listen(this.enabled && ride.playing && !ride.suspended && !document.hidden);
+    this.listen(this.enabled && ride.playing && !ride.revealing && !ride.suspended && !document.hidden);
     if(!this.active)return;
     const {az,x,zoom}=ride.director.current;
     const {wetness}=ride.world.uniforms;

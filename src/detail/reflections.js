@@ -190,5 +190,7 @@ export function studioMirrors(root){
     }
     active.value=true;
   }
-  return {share,refresh,finish(){active.value=false;}};
+  return {share,refresh,finish(){active.value=false;},release(){
+    for(const v of views){v.saved=null;v.buffer.dispose();}
+  }};
 }

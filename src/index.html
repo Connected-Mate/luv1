@@ -9,11 +9,13 @@
   <title>ANY LUV1 · Studio 3D</title>
   <script>
     const entry=new URLSearchParams(location.search);
-    if(!location.hash&&!entry.has('view')&&!entry.has('mode'))document.documentElement.classList.add('opening');
+    if(!location.hash&&!entry.has('view')&&(!entry.has('mode')||entry.get('mode')==='ride'))document.documentElement.classList.add('opening');
   </script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23161615'/%3E%3Cpath d='M20 14h9v28h17v8H20z' fill='white'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://www.datocms-assets.com" crossorigin>
+  <!-- modules -->
   <link rel="preload" href="base-frame.glb" as="fetch" crossorigin>
+  <link rel="preload" href="draco/draco_decoder.wasm" as="fetch" crossorigin>
   <link rel="preload" href="geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css?v=build">
   <script type="module" src="app.js?v=build"></script>
@@ -62,7 +64,7 @@
           <button data-ride="zone" data-zone="forest"></button>
           <button data-ride="zone" data-zone="paris"></button>
         </div>
-        <div id="ride-progress" role="status"><i></i><span></span></div>
+        <div id="ride-progress" class="sr" role="status"></div>
         <div id="ride-tray" role="group">
           <div id="ride-cameras" role="group" hidden></div>
           <button id="ride-play" data-ride="play"></button>

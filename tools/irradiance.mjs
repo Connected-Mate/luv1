@@ -72,7 +72,7 @@ function facets(town){
 try{
   const program=path('trace'),n=Number(process.argv[2]||768);
   execFileSync('c++',['-O3','-std=c++17','-pthread',resolve('tools/irradiance.cpp'),'-o',program]);
-  const model=district({});
+  const model=await district({});
   const sky=await sharp('src/paris/sky.webp').resize(512,128).raw().toBuffer();
   const grid=field();
   const tris=facets(model);

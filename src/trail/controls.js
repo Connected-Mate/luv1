@@ -1,4 +1,4 @@
-import {makeRide} from './ride.js';
+import {RideTransition} from './transition.js';
 import {decimal,t} from '../language.js';
 import {icon} from '../icons.js';
 import {clamp} from './track.js';
@@ -8,6 +8,7 @@ import {isCockpit} from '../config.js';
 
 const $=q=>document.querySelector(q);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const modules=zone=>Promise.all([import('./ride.js'),zone==='paris'?import('../city/world.js'):null]);
 const modes=()=>({
   film:['cinema',t('Cinéma','Cinema')],
   side:['profile',t('Profil','Profile')],
@@ -43,6 +44,7 @@ export class RideUI {
     this.note=note;
     this.direct=new URL(location.href).searchParams.get('mode')==='ride';
     this.pointers=new Map();
+    this.transition=new RideTransition();
     this.attach();
   }
   async start(direct=false) {
@@ -54,25 +56,34 @@ export class RideUI {
     this.theme=theme.content;theme.content='#232820';
     if(!$('#drawer').hidden)this.panel(null);
     $('#tooltip').hidden=true;
+    // Keep the original framing, including an accessory or a close-up.
+    // On a direct link the default bike already has its studio cover.
+    if(!document.documentElement.classList.contains('opening'))this.transition.hold(s);
+    s.deferStudio=true;
+    s.releaseStudioBuffers();
     document.body.classList.remove('showcase','close-up');
     document.body.classList.add('riding','preparing');
     $('#ride-tools').hidden=false;
     route(true,!direct && isCockpit(s.detailKey));
-    if(direct)s.deferStudio=true;
-    else if(keyboard)s.canvas.focus({preventScroll:true});
+    if(!direct&&keyboard)s.canvas.focus({preventScroll:true});
     const url=new URL(location.href);
     this.playback=direct?url:null;
     this.bookmarks=new Map();
-    this.playAudio=false;
+
     return this.load(direct?(url.searchParams.get('zone')==='paris'?'paris':'forest'):(this.zone||'forest'));
   }
   async load(zone) {
-    const s=this.studio,old=s.ride;
+    const s=this.studio;
     this.active?.abort();
     const token=this.active=new AbortController();
-    if(old){
+    if(s.ride){
+      const old=s.ride;
+      this.transition.hold(s,old);
       this.playback=new URL(rideLink(new URL(location.href),old));
-      this.playAudio=old.foley.enabled;
+      // Preserve the audio context unlocked by the original iOS gesture.
+      this.audio=old.foley;
+      this.audio.listen(false);
+      old.foley=new Foley();
       this.bookmarks.set(old.zone,old.time);
       s.deferStudio=true;
       old.dispose();
@@ -90,17 +101,19 @@ export class RideUI {
     $('#tooltip').hidden=true;
     this.localise();
     try {
-      const ride=await makeRide(s,token.signal,zone);
+      const [{makeRide},city]=await modules(zone);
+      if(token.signal.aborted)return;
+      const ride=await makeRide(s,token.signal,city?.paris);
       if(!ride || token.signal.aborted)return;
       s.ride=ride;
       s.deferStudio=false;
       ride.playing=!this.playback || this.bookmarks.size>0 || !reduced.matches;
       if(this.playback)restoreRide(this.playback,ride);
       else if(isCockpit(s.detailKey))ride.director.switchTo('cockpit',true);
-      if(this.playAudio)this.enableSound(ride);
+      if(this.audio){ride.foley=this.audio;this.audio=null;}
+      this.transition.present(ride,reduced.matches);
       document.body.classList.remove('preparing');
       this.localise();
-      s.request();
     } catch(e) {
       if(token.signal.aborted)return;
       console.error(e);
@@ -110,6 +123,8 @@ export class RideUI {
   }
   exit() {
     this.active?.abort();this.active=null;
+    this.audio?.dispose();this.audio=null;
+    this.transition.clear();
     this.studio.deferStudio=false;
     this.studio.ride?.dispose();
     const {canvas}=this.studio;
@@ -146,7 +161,8 @@ export class RideUI {
       button.setAttribute('aria-pressed',zone===this.zone);
     }
     $('#ride-exit').innerHTML=icon('back')+'Studio';
-    $('#ride-progress span').textContent=t('Préparation de la balade','Preparing ride');
+    $('#ride-progress').textContent=ride?'':t('Chargement du décor','Loading scenery');
+    $('#ride-zones').setAttribute('aria-busy',String(!ride));
     $('#ride-tray').setAttribute('aria-label',t('Commandes de la balade','Ride controls'));
     if(!ride)return;
     const hidden=document.body.classList.contains('ride-clean');
@@ -183,21 +199,26 @@ export class RideUI {
   }
   drag(x,y,factor) {
     const r=this.studio.ride;
+    this.transition.clear();
     const changed=r.director.mode!=='orbit';
+    if(r.match)r.match.parked=false;
     r.director.drag(x,y,factor);
     if(changed)this.cameraLabel();
     this.studio.request();
   }
   async enableSound(ride) {
-    try {await ride.foley.start();}
+    const sound=ride.foley;
+    try {await sound.start();}
     catch {
-      if(this.studio.ride!==ride)return;
-      ride.foley.dispose();
-      ride.foley=new Foley();
+      if(this.audio===sound)this.audio=null;
+      else if(this.studio.ride?.foley===sound)this.studio.ride.foley=new Foley();
+      else return;
+      sound.dispose();
       this.note(t('Le son est indisponible.','Sound is unavailable.'));
     }
-    if(this.studio.ride===ride){
-      ride.foley.update(ride);
+    const current=this.studio.ride;
+    if(current){
+      current.foley.update(current);
       this.localise();this.studio.request();
     }
   }
@@ -211,6 +232,7 @@ export class RideUI {
       return;
     }
     if(!ride)return;
+    this.transition.clear();
     const open=!$('#ride-cameras').hidden;
     this.menu(false);
     switch(type){

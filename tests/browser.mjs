@@ -1000,3 +1000,32 @@ test('Les liens de balade respectent la réduction des animations et les pneus t
   assert.equal(state().tyres,10);
   assert.equal(new URL(page.url()).hash,'#v1.h7.ia');
 });
+
+test('Le plan reste visible sur mobile pendant un changement de décor lent',async t=>{
+  const {page,click}=await visit(t,true);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto(new URL('?mode=ride&lang=fr&paused=1&lens=side',url).href);
+  await page.waitForSelector('body:not(.preparing) #ride-play');
+  let release;
+  const gate=new Promise(done=>{release=done;});
+  const scan='**/paris/height.bin*';
+  await page.route(scan,async route=>{await gate;await route.continue();});
+  const pending=page.waitForRequest(scan);
+  const worker=page.waitForEvent('worker',{predicate:w=>w.url().includes('city-worker.js')});
+  try {
+    await click('[data-zone=paris]');
+    await Promise.all([pending,worker]);
+    const still=page.locator('body.preparing canvas.ride-still');
+    await still.waitFor();
+    assert.ok(await still.evaluate(c=>{
+      const pixels=c.getContext('2d').getImageData(c.width/2-80,c.height/2-80,160,160).data;
+      const reds=new Set();
+      for(let i=0;i<pixels.length;i+=4)reds.add(pixels[i]);
+      return getComputedStyle(c).opacity==='1'&&reds.size>15;
+    }));
+  } finally {release();}
+  await page.waitForSelector('body:not(.preparing) #ride-play');
+  await page.waitForSelector('.ride-still',{state:'detached'});
+  assert.equal(await page.locator('#ride-play').getAttribute('aria-label'),'Lecture');
+  await click('#ride-exit');
+});

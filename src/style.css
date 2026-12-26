@@ -36,7 +36,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 [hidden] { display: none !important }
 .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap }
 #backdrop, #view, #overlay, #markers, #guides { position: absolute; inset: 0; width: 100%; height: 100% }
-#backdrop {
+#backdrop, .ride-still.studio {
   background:
     radial-gradient(ellipse 75% 69% at 43% 42%, #ffffffae, transparent 84%),
     linear-gradient(174deg,#dadad8 2%,#d6d6d3 38%,#e7e6e3 60%,#f8f8f6 98%);
@@ -660,12 +660,20 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
 .riding #view {cursor:grab}
 .riding #view[data-cursor=grabbed] {cursor:grabbing}
 .riding #backdrop {background:#2c2f2c}
-.preparing #view {opacity:.19}
-.riding:not(.preparing) #view {animation:ride-in .48s ease both}
-@keyframes ride-in {from { opacity:.19 } to { opacity:1 }}
-#ride-progress {display:none}
-.preparing #ride-progress {position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;font-size:13px;font-weight:510;white-space:nowrap}
-#ride-progress i {width:18px;height:18px;border:2px solid #fff6;border-top-color:white;border-radius:50%;animation:ride-spinner .87s linear infinite}
+.ride-still {
+  position:absolute; inset:0; width:100%; height:100%; object-fit:contain; pointer-events:none;
+  background:#232820;
+}
+.opening .riding #backdrop {background:linear-gradient(174deg,#dadad8,#f8f8f6)}
+.preparing #ride-zones button[aria-pressed=true] {position:relative}
+.preparing #ride-zones button[aria-pressed=true]::after {
+  content:""; position:absolute; height:2px; left:22%; right:22%; bottom:3px; border-radius:2px;
+  background:#4d514b; animation:ride-wait 1.24s ease-in-out infinite alternate;
+}
+@keyframes ride-wait {from {transform:translateX(-22%) scaleX(.24)} to {transform:translateX(22%) scaleX(.65)}}
+@media(prefers-reduced-motion:reduce) {
+  .preparing #ride-zones button[aria-pressed=true]::after {animation:none}
+}
 @keyframes ride-spinner {to {transform:rotate(360deg)}}
 #ride-tray,#ride-cameras,#ride-zones {
   background:#0d110fbe; border:1px solid #ffffff3b; box-shadow:0 6px 24px #0002;

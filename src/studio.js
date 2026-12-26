@@ -493,6 +493,21 @@ export class Studio {
     if (changed) this.request();
     else if(interactive&&(!this.current.signal||reduced.matches))this.sampling.queue();
   }
+  // The ride reuses the meshes and their paint. It has its own lights,
+  // contact pass and mirrors. Recreate these studio buffers only on return.
+  releaseStudioBuffers(){
+    this.sampling.cancel();
+    this.sampling.release();
+    this.mirrors?.release();
+    this.occlusion.target.dispose();
+    const g=this.ground;
+    for(const t of [g.reflection,g.capture,g.occluders,g.map])t.dispose();
+    const shadow=this.key.shadow;
+    shadow.map?.dispose();
+    shadow.map=null;
+    this.renderer.shadowMap.needsUpdate=true;
+    this.w=null;
+  }
   drawStudio(raw=false) {
     this.mirrors?.refresh(this);
     try {this.occlusion.draw(this.renderer,this.scene,this.camera);}

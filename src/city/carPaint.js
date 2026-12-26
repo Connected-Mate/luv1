@@ -91,12 +91,16 @@ const shader=wideLight+irradiance+air+`
       gl_FragColor=vec4(haze(c,point),0.);
     #endif
   }`;
-export function parked(group,uniforms){
+export function bodywork(uniforms){
   const common={uniforms,vertexShader:vertex,fragmentShader:shader,side:DoubleSide};
   const paint=new ShaderMaterial(common);
   const glazing=new ShaderMaterial({...common,defines:{PANE:1},transparent:true,depthWrite:false,
     blending:CustomBlending,blendSrc:SrcAlphaFactor,blendDst:OneMinusSrcAlphaFactor,
     blendSrcAlpha:ZeroFactor,blendDstAlpha:OneFactor,forceSinglePass:false});
+  return {paint,glazing};
+}
+
+export function parked(group,{paint,glazing}){
   const body=new Library(),pane=new Library(),frame=new Batch(),types={};
   function pair(model){
     const g=new Batch();
@@ -115,5 +119,4 @@ export function parked(group,uniforms){
   const start=group.children.length;
   pane.assemble(group,glazing);
   for(let i=start;i<group.children.length;i++)group.children[i].userData.noBounce=true;
-  return ()=>{paint.dispose();glazing.dispose();};
 }

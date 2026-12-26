@@ -1,4 +1,5 @@
 import {icon} from './icons.js';
+import {asset} from './assets.js';
 import {t} from './language.js';
 
 // Bench demonstration only. The marks are visible on the real controls,
@@ -104,7 +105,7 @@ export class Switches {
         this.changed();
       },k==='horn'?260:960);
       if(k==='horn'){
-        this.honk??=new Audio(new URL('./forest/horn.mp3?v='+__TRAIL_VERSION__,import.meta.url));
+        this.honk??=new Audio(asset('forest/horn.mp3'));
         this.honk.currentTime=0;
         this.honk.play().catch(()=>{});
       }

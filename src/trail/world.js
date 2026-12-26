@@ -1,13 +1,15 @@
 import {
   DoubleSide, BoxGeometry, DataTexture, EquirectangularReflectionMapping, LinearFilter, LinearMipmapLinearFilter,
-  Mesh, PMREMGenerator, RepeatWrapping, ShaderMaterial, SRGBColorSpace, TextureLoader,
+  Mesh, PMREMGenerator, RepeatWrapping, ShaderMaterial, SRGBColorSpace,
   Vector2, Vector3,
 } from 'three';
 import {lightProbe} from '../radiance.js';
 import {makeTrack,NX,NZ,random,RADIUS} from './track.js';
 import {REFLECTED} from './projection.js';
 
-const asset=name=>new URL('./forest/'+name+'?v='+__TRAIL_VERSION__,import.meta.url);
+import {asset,download} from '../assets.js';
+import {imageMap,yieldToInput} from './images.js';
+const file=name=>asset('forest/'+name);
 const unit=texture=>{texture.wrapS=RepeatWrapping;texture.magFilter=LinearFilter;texture.needsUpdate=true;return texture;};
 const files=['soil','detail','bank','stone','bark','barkNormal','fern','fir','grass','nettle','bough','wood','moss','needles','treeline'];
 export const generated=()=>{
@@ -18,10 +20,10 @@ export const generated=()=>{
 };
 
 export async function landscape(renderer,signal) {
-  const loader=new TextureLoader(),textures=[];
+  const textures=[];
   let failed=false;
   async function getTexture(name) {
-    const t=name==='horizon'?await lightProbe(asset('forest.bin')):await loader.loadAsync(asset(name+'.webp').href);
+    const t=name==='horizon'?await lightProbe(file('forest.bin'),signal):await imageMap(file(name+'.webp'),signal);
     if(failed){t.dispose();return;}
     textures.push(t);
     if(name==='horizon')t.mapping=EquirectangularReflectionMapping;
@@ -30,18 +32,18 @@ export async function landscape(renderer,signal) {
       t.anisotropy=name==='soil'||name==='detail'?4:2;
       if(!['detail','treeline','barkNormal'].includes(name))t.colorSpace=SRGBColorSpace;
     }
+    renderer.initTexture(t);
     return t;
   }
   async function binary(name) {
-    const r=await fetch(asset(name+'.bin'),{signal});
-    if(!r.ok)throw Error('Terrain unavailable');
-    return r.arrayBuffer();
+    return download(file(name+'.bin'),signal);
   }
   try {
     const [data,wood,horizon,...maps]=await Promise.all([
       binary('bed'),binary('wood'),getTexture('horizon'),...files.map(getTexture),
     ]);
     if(signal?.aborted)throw signal.reason;
+    await yieldToInput(signal);
     const track=makeTrack(new Uint8Array(data));
     const pmrem=new PMREMGenerator(renderer);
     const environment=pmrem.fromEquirectangular(horizon);

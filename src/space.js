@@ -1,5 +1,4 @@
 import qrcode from 'qrcode-generator';
-import {exportUSDZ} from './export.js';
 import {preview} from './annotations.js';
 import {startPlacement} from './webxr.js';
 import {initialPose,lens} from './photo-lens.js';
@@ -93,7 +92,10 @@ export class Space {
   async prepare() {
     if (this.export) return this.export;
     const token=this.pending=new AbortController();
-    this.export=exportUSDZ(this.studio.vehicle,this.ui.state(),token.signal).then(blob=>{
+    this.export=import('./export.js').then(({exportUSDZ})=>{
+      token.signal.throwIfAborted();
+      return exportUSDZ(this.studio.vehicle,this.ui.state(),token.signal);
+    }).then(blob=>{
       token.signal.throwIfAborted();
       this.url=URL.createObjectURL(blob);
       return {url:this.url,size:decimal((blob.size/1e6).toFixed(1))};

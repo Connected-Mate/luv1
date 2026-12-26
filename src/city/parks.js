@@ -1,10 +1,9 @@
 import {random} from '../trail/track.js';
 import {Batch,Library} from './batch.js';
 import {specimen} from './arbor.js';
-import {canopy} from './canopy.js';
 import {quayTrees,planeTrees,edgeAt} from './footways.js';
 
-export function parks(group,uniforms){
+export function parks(group,shade){
   const rand=random(91257);
   const wood=new Library(),leaves=new Library(),b=new Batch();
   const palette=[0xbbd8ae,0xe3f6db,0xd3e0ab,0xe9ebc8,0xe2edba,0xcae2ab,0xf5ffd4];
@@ -69,7 +68,6 @@ export function parks(group,uniforms){
     const s=.671+rand()*.386;
     plant(x,z,.057,'avenue',s,.16+.83*s,.728*s,false,edgeAt(id).angle+(rand()-.5)*.034);
   }
-  const shade=canopy(uniforms);
   wood.assemble(group,shade.timber);
   const first=group.children.length;
   leaves.assemble(group,shade.crown);
@@ -77,5 +75,4 @@ export function parks(group,uniforms){
     const m=group.children[i];
     m.userData.foliage=true;m.userData.noBounce=true;
   }
-  return shade.dispose;
 }

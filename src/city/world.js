@@ -1,15 +1,17 @@
 import {
   DataTexture,LinearFilter,Matrix4,Mesh,MeshBasicMaterial,PlaneGeometry,PMREMGenerator,RepeatWrapping,
-  RedFormat,RGBAFormat,Scene,SRGBColorSpace,TextureLoader,Vector2,Vector3,Vector4,
+  RedFormat,RGBAFormat,Scene,SRGBColorSpace,Vector2,Vector3,Vector4,
 } from 'three';
 import {generated} from '../trail/world.js';
 import {makeCircuit} from './circuit.js';
 import {courses} from './courses.js';
 import {bakeDay,dome,morning,light} from './daylight.js';
 import {road} from './paving.js';
-import {district} from './district.js';
+import {district,buildBlocks} from './district.js';
 import {seine} from './seine.js';
 import {bodies,cars} from './cars.js';
+import {asset,download} from '../assets.js';
+import {imageMap,yieldToInput} from '../trail/images.js';
 
 // Low, diffuse occlusion below the parked vehicles, in riverbank coordinates.
 function parkingShade(){
@@ -36,7 +38,6 @@ function parkingShade(){
   return atlas;
 }
 
-const asset=name=>new URL('./paris/'+name+'?v='+__TRAIL_VERSION__,import.meta.url);
 const files=['sky','stone','age','rooms','setts','settsNormal','asphalt','asphaltNormal',
   'bounce','letters','ripples','leaves','bark','tar','markings','stamps'];
 const above=new Vector3(0,1,0);
@@ -55,13 +56,16 @@ function probe(park,sky,renderer){
 }
 
 export async function paris(renderer,signal,lugs){
-  const loader=new TextureLoader(),textures=[];
+  const textures=[];
   let failed=false;
   async function load(name){
-    const t=await loader.loadAsync(asset(name+'.webp').href);
+    const t=await imageMap(asset('paris/'+name+'.webp'),signal);
     if(failed){t.dispose();return;}
     textures.push(t);
     t.wrapS=RepeatWrapping;
+    // The gilding shader samples only red. Retain every texel and mip
+    // level without allocating another three channels on the GPU.
+    if(name==='letters')t.format=RedFormat;
     if(name==='bounce'){
       t.minFilter=LinearFilter;t.generateMipmaps=false;
     }else if(name!=='sky'){
@@ -69,12 +73,11 @@ export async function paris(renderer,signal,lugs){
       t.anisotropy=4;
       if(['stone','asphalt','setts'].includes(name))t.colorSpace=SRGBColorSpace;
     }
+    renderer.initTexture(t);
     return t;
   }
   async function contacts(){
-    const res=await fetch(asset('height.bin'),{signal});
-    if(!res.ok)throw Error('Missing road surface');
-    const data=new Uint8Array(await res.arrayBuffer());
+    const data=new Uint8Array(await download(asset('paris/height.bin'),signal));
     if(data.length!==131072)throw Error('Invalid road scan');
     return data;
   }
@@ -84,7 +87,7 @@ export async function paris(renderer,signal,lugs){
     river?.();
   }
   try{
-    const [scans,...maps]=await Promise.all([contacts(),...files.map(load)]);
+    const [scans,packet,...maps]=await Promise.all([contacts(),buildBlocks(signal),...files.map(load)]);
     if(signal?.aborted)throw signal.reason;
     const track=makeCircuit(scans,lugs);
     const profile=new DataTexture(courses(scans),256,256,RGBAFormat);
@@ -102,10 +105,13 @@ export async function paris(renderer,signal,lugs){
     };
     files.forEach((key,i)=>uniforms[key]={value:maps[i]});
     sky=dome(uniforms);
-    town=district(uniforms);
+    town=await district(uniforms,packet);
+    await yieldToInput(signal);
     const root=town.group;
     shadow=bakeDay(renderer,uniforms,root);
+    await yieldToInput(signal);
     environment=probe(root,sky,renderer);
+    await yieldToInput(signal);
     const scenery={objects:[root],cull:town.cull,dispose:town.dispose};
     const shade=parkingShade();
     textures.push(shade);

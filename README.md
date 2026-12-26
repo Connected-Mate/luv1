@@ -30,7 +30,7 @@ Touchez une roue ou un feu, ou ouvrez **Vues → Détails**. Les cinq cadrages m
 
 ## Voir la moto rouler
 
-Dans **Balade**, choisissez **Forêt** ou **Paris** en haut de l’écran. Vous gardez la moto, la caméra et la vitesse de lecture. En changeant de zone, vous reprenez la balade à l’endroit où vous l’aviez laissée.
+Dans **Balade**, choisissez **Forêt** ou **Paris** en haut de l’écran. Vous gardez la moto, la caméra et la vitesse de lecture. En changeant de zone, vous reprenez la balade à l’endroit où vous l’aviez laissée. Pendant le chargement, le dernier plan reste visible. Un trait sous le nom du lieu indique que le décor se prépare. En pause, le cadrage reste fixe après le fondu.
 
 **[Paris](https://connected-mate.github.io/luv1/?lang=fr&mode=ride&zone=paris)** suit un circuit fictif de 431 m en une minute, des quais aux rues commerçantes. La moto ralentit et s’incline dans les virages. Les pneus passent de l’asphalte mouillé aux pavés. Pour voir la direction et les mouvements de suspension, essayez la [vue au guidon](https://connected-mate.github.io/luv1/?lang=fr&mode=ride&zone=paris&lens=cockpit).
 
@@ -60,7 +60,7 @@ Drag a grip to steer, or use the slider beneath the cockpit views. Tap the handl
 
 Drag to rotate, pinch or scroll to zoom. Select the multicolour swatch, choose a part and tap the magnifier to inspect its finish. The temporary inspection pose does not alter the saved configuration. Use **Openings** to position each door and the hatch. The ruler shows the dimensions of your build.
 
-Select **Ride** and switch between **Forest** and **[Paris](https://connected-mate.github.io/luv1/?lang=en&mode=ride&zone=paris)**. The city follows a fictional one-minute route over wet asphalt and cobblestones. Each location remembers where you left off during a ride. Use **Cinema** for camera angles, drag for a free orbit, or open the [rear wheel in slow motion](https://connected-mate.github.io/luv1/?mode=ride&lang=en&lens=wheel&rate=0.25&at=8.35#v1.h7.ia). Tap **1×** for half or quarter speed and the speaker to enable sound. Share a moment or save a still image. **Studio** brings back the clean bike and your door settings. The riderless sequence is a visual simulation. It makes no claim about autonomous driving or real-world performance.
+Select **Ride** and switch between **Forest** and **[Paris](https://connected-mate.github.io/luv1/?lang=en&mode=ride&zone=paris)**. The city follows a fictional one-minute route over wet asphalt and cobblestones. Each location remembers where you left off during a ride. The last shot stays visible while the next scene loads. A line under the location marks loading. Pause to keep the framing after the fade. Use **Cinema** for camera angles, drag for a free orbit, or open the [rear wheel in slow motion](https://connected-mate.github.io/luv1/?mode=ride&lang=en&lens=wheel&rate=0.25&at=8.35#v1.h7.ia). Tap **1×** for half or quarter speed and the speaker to enable sound. Share a moment or save a still image. **Studio** brings back the clean bike and your door settings. The riderless sequence is a visual simulation. It makes no claim about autonomous driving or real-world performance.
 
 Choose **View in AR** on a compatible phone. In Safari, use **Place at full size** and the Quick Look configuration menu. On compatible WebXR devices, aim at the floor and choose **Place here**. You can also try a photo and adjust the scale manually. The photo stays on your device. The viewer is independent of ANY Mobility. Dimensions and finishes are indicative.
 

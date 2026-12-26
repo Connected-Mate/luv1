@@ -123,5 +123,5 @@ export function canopy(uniforms){
     alphaToCoverage:true,blending:CustomBlending,blendSrc:OneFactor,blendDst:ZeroFactor,
     blendSrcAlpha:ZeroFactor,blendDstAlpha:ZeroFactor,
   });
-  return {timber,crown,dispose(){timber.dispose();crown.dispose();}};
+  return {timber,crown};
 }
