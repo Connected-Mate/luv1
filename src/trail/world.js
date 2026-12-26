@@ -53,7 +53,7 @@ export async function landscape(renderer,signal) {
     const grain=generated();
     textures.push(height,grain);
     const uniforms={
-      distanceRun:{value:0},elapsed:{value:0},horizon:{value:horizon},roadBed:{value:height},
+      crossTrack:{value:0},distanceRun:{value:0},elapsed:{value:0},horizon:{value:horizon},roadBed:{value:height},
       sun:{value:new Vector3(.38,.235,-1).normalize()},grainMap:{value:grain},
       sunMap:{value:null},floorMap:{value:null},forestMap:{value:null},worldOffset:{value:new Vector2()},
       axle:{value:new Vector2(-.76,.76)},wetness:{value:new Vector2(1,1)},
@@ -107,7 +107,7 @@ export const sunlight=`
 // The same centreline is used by the tyre solver, the track, the moving
 // verge and each point of emission. Only camera-relative positions reach GL.
 export const field=sunlight+`
-  uniform float distanceRun,elapsed;
+  uniform float distanceRun,elapsed,crossTrack;
   uniform sampler2D roadBed,grainMap,floorMap;
   uniform vec2 axle,wetness;
   uniform float lampOn,lug;

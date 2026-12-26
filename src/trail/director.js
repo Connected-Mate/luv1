@@ -59,6 +59,7 @@ const paris=[
 export const presets={
   side:[0,7,1,0,.59],
   front:[-47,7,1,0,.58],
+  follow:[90,13,.83,-.27,.68],
   rear:[58,10,1,0,.59],
   wheel:[22,8,2.17,.77,.34],
   cockpit:[90,21.5,2,-.375,1.21],

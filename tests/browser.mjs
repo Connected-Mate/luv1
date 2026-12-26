@@ -1029,3 +1029,28 @@ test('Le plan reste visible sur mobile pendant un changement de décor lent',asy
   assert.equal(await page.locator('#ride-play').getAttribute('aria-label'),'Lecture');
   await click('#ride-exit');
 });
+
+test('Conduite depuis le studio, changement de terrain et retour à la balade',async t=>{
+  const {page,click}=await visit(t,true);
+  await click('#drive-small');
+  for(const zone of ['studio','forest','paris']){
+    if(zone!=='studio')await click('[data-zone='+zone+']');
+    await page.waitForSelector('body.driving:not(.preparing) #pedals');
+    assert.equal(await page.locator('#ride-zones [aria-pressed=true]').getAttribute('data-zone'),zone);
+    await page.keyboard.down('ArrowUp');
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForFunction(()=>Number(document.querySelector('#drive-meter b').textContent)>4);
+    assert.equal(await page.locator('[data-pedal].held').count(),2);
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.up('ArrowLeft');
+    await page.keyboard.down(' ');
+    await page.waitForFunction(()=>document.querySelector('#drive-meter b').textContent==='0');
+    await page.keyboard.up(' ');
+    assert.equal(await page.locator('[data-pedal].held').count(),0);
+  }
+  await click('#drive-toggle');
+  assert.equal(await page.locator('#pedals').isVisible(),false);
+  assert.equal(await page.locator('#ride-share').isVisible(),true);
+  await click('#ride-exit');
+  assert.equal(new URL(page.url()).searchParams.has('drive'),false);
+});

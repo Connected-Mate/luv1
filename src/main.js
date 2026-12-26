@@ -278,7 +278,7 @@ async function configure(changes, {quiet=false, fromLink=false}={}) {
     if (body.dataset.drawer!=='specs') drawPanel();
   }
   body.dataset.busy='true';
-  for(const entry of $$('.ride-entry')) entry.disabled=true;
+  for(const entry of $$('.ride-entry,.drive-entry')) entry.disabled=true;
   $('#share').disabled=$('#place-button').disabled=true;
   try {
     const ok=await studio.setConfig(state,first,rideUI.direct);
@@ -314,7 +314,7 @@ async function configure(changes, {quiet=false, fromLink=false}={}) {
     if (stamp===revision) {
       body.dataset.busy='false';
       $('#share').disabled=$('#place-button').disabled=!studio.config;
-      for(const entry of $$('.ride-entry'))entry.disabled=!studio.config;
+      for(const entry of $$('.ride-entry,.drive-entry'))entry.disabled=!studio.config;
       if(studio.config && rideUI.direct) {
         rideUI.direct=false;
         rideUI.start(true);
@@ -405,7 +405,7 @@ function action(name,el) {
       $('[data-view="'+previous+'"]')?.focus({preventScroll:true});
       break;
     }
-    case 'ride':switches.rest();save();rideUI.start();break;
+    case 'drive':case 'ride':switches.rest();save();rideUI.start(false,name==='drive');break;
     case 'light':configure({light:1-state.light});break;
     case 'park':configure({stand:100-state.stand});break;
     case 'uncover':configure(luggageOption(state,'cover',0));break;

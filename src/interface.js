@@ -59,9 +59,13 @@ export function localise() {
   $('#problem p').textContent=$('#bottom').hidden?graphicsError():t('La moto n’a pas pu être chargée.','The bike could not be loaded.');
   $('[data-act=retry]').textContent=t('Réessayer','Try again');
   $('#place-button').innerHTML=icon('ar')+`<span>${t('Voir chez moi','View in AR')}</span>`;
+  for(const entry of document.querySelectorAll('.drive-entry')){
+    entry.innerHTML=icon('drive')+'<span>'+t('Conduire','Drive')+'</span>';
+    entry.setAttribute('aria-label',t('Conduire · Piste studio','Drive · Studio track'));
+  }
   for(const entry of document.querySelectorAll('.ride-entry')) {
     entry.innerHTML=icon('ride')+t('Balade','Ride');
-    entry.setAttribute('aria-label',t('Balade · Forêt ou Paris','Ride · Forest or Paris'));
+    entry.setAttribute('aria-label',t('Balade et conduite · Studio, forêt ou Paris','Ride and drive · Studio, forest or Paris'));
   }
   $('#exit-space').textContent=t('Quitter','Exit');
   $('#xr-quiet').textContent=t('Masquer','Hide');

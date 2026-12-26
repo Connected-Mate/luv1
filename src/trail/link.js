@@ -4,14 +4,14 @@ import {presets} from './director.js';
 // Keep the studio's compact hash intact. Playback belongs to a shared ride,
 // never to the saved build or its AR export.
 export function studioLink(url) {
-  for(const key of ['mode','lens','pose','at','rate','paused','zone'])url.searchParams.delete(key);
+  for(const key of ['mode','lens','pose','at','rate','paused','zone','drive'])url.searchParams.delete(key);
   return url;
 }
 
 export function rideLink(url,{director,speed,time,playing,zone}) {
   const q=studioLink(url).searchParams;
   q.set('mode','ride');
-  if(zone==='paris')q.set('zone','paris');
+  if(zone==='paris'||zone==='studio')q.set('zone',zone);
   if(director.mode!=='film')q.set('lens',director.mode);
   if(director.mode==='orbit') {
     const {az,el,zoom,x,y,rider,dial}=director.current;

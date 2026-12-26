@@ -44,7 +44,7 @@ export function runningGear(studio,world) {
     const mat=source.name==='LCD'?(instrument=display(studio.config.light)):source.clone();
     const pose=mesh.matrixWorld.clone();
     if(source.name==='Phone display')screenFinish(mat);
-    else if(mat!==instrument && source.name!=='Rear glass') {
+    else if(!world.indoor&&mat!==instrument && source.name!=='Rear glass') {
       if(world.city)cityPaint(mat,source,world,spins,lighting);
       else clay(mat,source,pose,world,spins);
     }
@@ -59,7 +59,7 @@ export function runningGear(studio,world) {
     const pivot=hub===undefined?group.position:centres[hub];
     copy.matrix.premultiply(new Matrix4().makeTranslation(-pivot.x,-pivot.y,0));
     group.add(copy);
-    if(!world.city&&(source.name==='Tire'||source.name==='RS_TireDirty')){
+    if(!world.indoor&&!world.city&&(source.name==='Tire'||source.name==='RS_TireDirty')){
       const clod=treadDirt(copy,hub,world.uniforms);
       group.add(clod);clods.push(clod);
     }
@@ -106,9 +106,9 @@ export function runningGear(studio,world) {
     world.uniforms.launchPath={value:texture};
     return texture;
   }
-  const contactPath=world.city?runoff(world,solveFrame,supports,radius):launchHistory();
+  const contactPath=world.indoor?null:world.city?runoff(world,solveFrame,supports,radius):launchHistory();
   function move(pose,metres) {
-    if(instrument)updateDisplay(instrument,studio.config.light,world.track.speedKmh(metres));
+    if(instrument)updateDisplay(instrument,studio.config.light,pose.kmh??world.track.speedKmh(metres));
     fork.move(solveFrame(pose,-metres));
     if(world.city)contactPath.update(pose);
     shock.move();

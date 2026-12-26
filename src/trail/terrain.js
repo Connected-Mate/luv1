@@ -59,7 +59,7 @@ const vertex=field+trail+`
     // slide or pulse as the camera moves over a puddle.
     float x=position.x+mod(distanceRun,.0234375);
     float z=position.z;
-    ground=vec2(x-distanceRun,z);
+    ground=vec2(x-distanceRun,z+crossTrack);
     float r=abs(z);
     vec4 texel=bed(ground);
     float base=bedHeight(texel.r);
@@ -74,8 +74,8 @@ const vertex=field+trail+`
       float rise=dot(wetness,vec2(swell(vec2(x-axle.x,z),cells),swell(vec2(x-axle.y,z),cells)));
       h+=rise*(1.-smoothstep(-.012,.015,base));
     }
-    float verge=hills(ground.x,z);
-    h=mix(h,verge,smoothstep(1.34,2.24,r));
+    float verge=hills(ground.x,ground.y);
+    h=mix(h,verge,smoothstep(1.34,2.24,abs(ground.y)));
     world=bend(vec3(x,h,z+offsetZ(ground.x)));
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(world,1.);
@@ -126,7 +126,7 @@ const fragment=field+atmosphere+trail+`
     return delta/max(.001,r)*sin(315.*dr)*exp(-2100.*dr*dr)*k*(.11+.18*rnd.w);
   }
   void main(){
-    float x=ground.x+distanceRun,r=abs(ground.y);
+    float x=ground.x+distanceRun,r=abs(ground.y-crossTrack);
     vec2 p=ground;
     vec4 scan=bed(p);
     vec2 uv=vec2(p.x,-p.y)/1.5;
@@ -134,7 +134,7 @@ const fragment=field+atmosphere+trail+`
     vec3 b=texture2D(soil,uv.yx*1.25+.36).rgb;
     vec3 normalTex=texture2D(detail,uv).rgb;
     float bedY=bedHeight(scan.r);
-    float bankFade=smoothstep(1.,1.94,r);
+    float bankFade=smoothstep(1.,1.94,abs(ground.y));
     float grass=mix(scan.g,1.,bankFade);
     float dry=clamp(.19+bedY*5.6+.5*grass,0.,1.);
     float softness=canopy(world);
@@ -168,8 +168,8 @@ const fragment=field+atmosphere+trail+`
     }
     float churn=.0,bubbles=.0;
     if(puddle>.01 && x>axle.x-.4 && x<4.3 && r<1.17) {
-      vec3 waves=wake(vec2(x-axle.x,p.y),jitter)*max(wetness.x,.45)
-        +wake(vec2(x-axle.y,p.y),jitter)*max(wetness.y,.5);
+      vec3 waves=wake(vec2(x-axle.x,p.y-crossTrack),jitter)*max(wetness.x,.45)
+        +wake(vec2(x-axle.y,p.y-crossTrack),jitter)*max(wetness.y,.5);
       vec4 microflow=texture2D(grainMap,p*vec2(104.,106.)/256.);
       vec4 eddy=texture2D(grainMap,p*vec2(26.66667,51.)/256.);
       churn=clamp(waves.z,0.,1.);
@@ -235,14 +235,14 @@ const fragment=field+atmosphere+trail+`
     }
     result=mix(result,ambient,glaze)*(1.-contact*.85*(1.-puddle*.81));
     // Contact darkening remains centred on the two ruts through a turn.
-    vec2 a0=vec2(x-axle.x,p.y),a1=vec2(x-axle.y,p.y);
+    vec2 a0=vec2(x-axle.x,p.y-crossTrack),a1=vec2(x-axle.y,p.y-crossTrack);
     float tire=ellipse(a0,vec2(.181,.117))+ellipse(a1,vec2(.181,.117));
     float close=ellipse(a0,vec2(.365,.223))+ellipse(a1,vec2(.365,.223));
-    float bodyShadow=ellipse(vec2(x+.05,p.y-.037),vec2(.881,.425));
+    float bodyShadow=ellipse(vec2(x+.05,p.y-crossTrack-.037),vec2(.881,.425));
     result*=max(.052,(1.-.826*tire)*(1.-.586*close)*(1.-.791*bodyShadow)*(1.+.17*churn));
     result+=puddle*(vec3(.027,.014,.006)*churn+vec3(.303,.269,.211)*bubbles)
       *(.41+.91*softness)*(1.-.69*bodyShadow);
-    float beam=ellipse(vec2(x+2.,p.y),vec2(1.14,.45));
+    float beam=ellipse(vec2(x+2.,p.y-crossTrack),vec2(1.14,.45));
     result+=vec3(.094,.108,.122)*lampOn*beam*(.17+.85*facing);
     float hold=.17*(1.-grass)+.22*stamp*trench+.19*bodyShadow;
     gl_FragColor=vec4(mist(result,world),min(.84,hold+.37*close+.28*tire+.32*churn));

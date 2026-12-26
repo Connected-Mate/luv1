@@ -1,3 +1,4 @@
+import {attachPedals,pedalLabels} from './inputs.js';
 import {RideTransition} from './transition.js';
 import {decimal,t} from '../language.js';
 import {icon} from '../icons.js';
@@ -8,7 +9,7 @@ import {isCockpit} from '../config.js';
 
 const $=q=>document.querySelector(q);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-const modules=zone=>Promise.all([import('./ride.js'),zone==='paris'?import('../city/world.js'):null]);
+const modules=zone=>Promise.all([import('./ride.js'),zone==='paris'?import('../city/world.js'):zone==='studio'?import('./studioTrack.js'):null]);
 const modes=()=>({
   film:['cinema',t('Cinéma','Cinema')],
   side:['profile',t('Profil','Profile')],
@@ -18,6 +19,7 @@ const modes=()=>({
   orbit:['orbit',t('Libre','Free')],
   cockpit:['cockpit',t('Guidon','Cockpit')],
   display:['gauge',t('Compteur','Display')],
+  follow:['drive',t('Suivi','Follow')],
 });
 function route(active,cockpit=false) {
   const url=new URL(location.href);
@@ -45,9 +47,10 @@ export class RideUI {
     this.direct=new URL(location.href).searchParams.get('mode')==='ride';
     this.pointers=new Map();
     this.transition=new RideTransition();
+    this.release=attachPedals(studio);
     this.attach();
   }
-  async start(direct=false) {
+  async start(direct=false,drive=false) {
     const {studio:s}=this;
     if(this.active || !s.config || s.photo || s.immersive)return;
     this.previous=document.activeElement;
@@ -70,12 +73,16 @@ export class RideUI {
     this.playback=direct?url:null;
     this.bookmarks=new Map();
 
-    return this.load(direct?(url.searchParams.get('zone')==='paris'?'paris':'forest'):(this.zone||'forest'));
+    const zone=url.searchParams.get('zone');
+    this.manual=drive||(direct&&url.searchParams.get('drive')==='1');
+    if(drive)return this.load('studio');
+    return this.load(direct?(['paris','studio'].includes(zone)?zone:'forest'):(this.zone||'forest'));
   }
   async load(zone) {
     const s=this.studio;
     this.active?.abort();
     const token=this.active=new AbortController();
+    this.release();
     if(s.ride){
       const old=s.ride;
       this.transition.hold(s,old);
@@ -93,23 +100,35 @@ export class RideUI {
     }
     this.zone=zone;
     const url=new URL(this.playback||location.href);
-    if(zone==='paris')url.searchParams.set('zone','paris');
+    if(this.manual)url.searchParams.delete('rate');
+    if(zone!=='forest')url.searchParams.set('zone',zone);
     else url.searchParams.delete('zone');
+    if(this.manual)url.searchParams.set('drive','1');
     url.searchParams.set('lang',document.documentElement.lang);
     history.replaceState(null,'',url);
     document.body.classList.add('preparing');
     $('#tooltip').hidden=true;
     this.localise();
     try {
-      const [{makeRide},city]=await modules(zone);
+      const [{makeRide},scene]=await modules(zone);
       if(token.signal.aborted)return;
-      const ride=await makeRide(s,token.signal,city?.paris);
+      const ride=await makeRide(s,token.signal,scene?.paris||scene?.studioTrack);
       if(!ride || token.signal.aborted)return;
       s.ride=ride;
       s.deferStudio=false;
       ride.playing=!this.playback || this.bookmarks.size>0 || !reduced.matches;
       if(this.playback)restoreRide(this.playback,ride);
       else if(isCockpit(s.detailKey))ride.director.switchTo('cockpit',true);
+      if(this.manual){
+        const mode=ride.director.mode;
+        ride.manual(true);
+        if(mode==='orbit')ride.director.mode=mode;
+        else if(mode!=='film')ride.director.switchTo(mode,true);
+        if(this.playback?.searchParams.get('paused')==='1')ride.playing=false;
+      }
+      const meter=$('#drive-meter b');
+      meter.textContent='0';
+      ride.reportSpeed=v=>{if(meter.textContent!==String(v))meter.textContent=v;};
       if(this.audio){ride.foley=this.audio;this.audio=null;}
       this.transition.present(ride,reduced.matches);
       document.body.classList.remove('preparing');
@@ -122,6 +141,8 @@ export class RideUI {
     }
   }
   exit() {
+    this.release();
+    document.body.classList.remove('driving');
     this.active?.abort();this.active=null;
     this.audio?.dispose();this.audio=null;
     this.transition.clear();
@@ -146,7 +167,7 @@ export class RideUI {
     if(!this.active)return;
     const ride=this.studio.ride;
     const paris=this.zone==='paris';
-    const name=paris?t('Balade à Paris','Paris ride'):t('Balade en forêt','Forest ride');
+    const name=this.zone==='studio'?t('Piste studio','Studio track'):paris?t('Balade à Paris','Paris ride'):t('Balade en forêt','Forest ride');
     document.title='ANY LUV1 · '+name;
     $('meta[name=description]').content=t(
       'Découvrez votre ANY LUV1 en mouvement, en forêt ou dans les rues de Paris. Changez de caméra ou passez au ralenti.',
@@ -157,10 +178,19 @@ export class RideUI {
     $('#ride-zones').setAttribute('aria-label',t('Lieu de la balade','Ride location'));
     for(const button of document.querySelectorAll('#ride-zones button')){
       const {zone}=button.dataset;
-      button.innerHTML=icon(zone)+(zone==='paris'?'Paris':t('Forêt','Forest'));
+      button.innerHTML=icon(zone)+(zone==='studio'?'Studio':zone==='paris'?'Paris':t('Forêt','Forest'));
       button.setAttribute('aria-pressed',zone===this.zone);
     }
-    $('#ride-exit').innerHTML=icon('back')+'Studio';
+    $('#ride-exit').innerHTML=icon('back')+t('Retour','Back');
+    const toggle=$('#drive-toggle');
+    toggle.innerHTML=icon(this.manual?'cinema':'drive')+(this.manual?t('Balade','Ride'):t('Conduire','Drive'));
+    toggle.setAttribute('aria-pressed',String(this.manual));
+    document.body.classList.toggle('driving',this.manual);
+    $('#pedals').hidden=!this.manual;
+    if(this.manual){
+      pedalLabels();
+      this.studio.canvas.setAttribute('aria-label',name+t('. Flèches ou ZQSD pour conduire, espace pour freiner.','. Arrow keys or WASD to drive, space to brake.'));
+    }
     $('#ride-progress').textContent=ride?'':t('Chargement du décor','Loading scenery');
     $('#ride-zones').setAttribute('aria-busy',String(!ride));
     $('#ride-tray').setAttribute('aria-label',t('Commandes de la balade','Ride controls'));
@@ -236,7 +266,20 @@ export class RideUI {
     const open=!$('#ride-cameras').hidden;
     this.menu(false);
     switch(type){
+      case 'drive':{
+        this.release();
+        this.manual=!ride.drive;
+        ride.manual(this.manual);
+        const url=new URL(location.href);
+        if(this.manual)url.searchParams.set('drive','1');
+        else url.searchParams.delete('drive');
+        for(const key of ['paused','rate','lens','pose'])url.searchParams.delete(key);
+        history.replaceState(null,'',url);
+        this.studio.canvas.focus({preventScroll:true});
+        break;
+      }
       case 'play':
+        this.release();
         ride.playing=!ride.playing;
         ride.last=undefined;break;
       case 'speed':

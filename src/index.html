@@ -43,6 +43,7 @@
             <button type="button" lang="en" aria-label="EN · English" aria-pressed="false" data-lang="en">EN</button>
           </div>
           <button data-act="ride" class="ride-entry" id="ride-start" disabled></button>
+          <button data-act="drive" class="drive-entry" id="drive-start" disabled></button>
           <button data-ride="exit" id="ride-exit" class="primary"></button>
           <button data-act="place" class="primary" id="place-button" disabled></button>
           <button data-act="exit-space" class="primary" id="exit-space">Quitter</button>
@@ -61,8 +62,15 @@
       <div id="space-tools" hidden></div>
       <div id="ride-tools" hidden>
         <div id="ride-zones" role="group">
+          <button data-ride="zone" data-zone="studio"></button>
           <button data-ride="zone" data-zone="forest"></button>
           <button data-ride="zone" data-zone="paris"></button>
+        </div>
+        <button id="drive-toggle" data-ride="drive"></button>
+        <div id="pedals" hidden>
+          <div><button data-pedal="left"></button><button data-pedal="right"></button></div>
+          <div id="drive-meter"><b>0</b> km/h</div>
+          <div><button data-pedal="brake"></button><button data-pedal="gas"></button></div>
         </div>
         <div id="ride-progress" class="sr" role="status"></div>
         <div id="ride-tray" role="group">
@@ -92,6 +100,7 @@
           <button data-act="expand" id="expand" class="utility" aria-pressed="false" aria-label="Agrandir"></button>
         </div>
         <button data-act="ride" class="ride-entry" id="ride-small" disabled></button>
+        <button data-act="drive" class="drive-entry" id="drive-small" disabled></button>
         <div class="helpers end">
           <button data-act="specs" id="spec-button" class="utility" aria-controls="drawer" aria-expanded="false" aria-label="Dimensions"></button>
           <button data-act="share" id="share" class="utility" aria-label="Partager"></button>

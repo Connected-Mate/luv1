@@ -23,7 +23,7 @@ export function rearView(bike,world,renderer) {
   const ray=new Vector3(),surface=new Vector3(),gate=new Frustum(),clip=new Matrix4();
   const bounds=new Sphere(new Vector3(),.082);
   for(const {mesh} of views){
-    mesh.material.customProgramCacheKey=()=>world.city?'glass-town':'glass-trail';
+    mesh.material.customProgramCacheKey=()=>world.indoor?'glass-indoor':world.city?'glass-town':'glass-trail';
     mesh.material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{
       sun,sunMap,worldOffset,heading,sunProject,sunTexel,

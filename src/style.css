@@ -800,3 +800,101 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   #ride-shot span {display:none}
   #ride-shot .glyph:last-child {display:block}
 }
+
+/* Driving controls */
+#drive-toggle,#pedals button,#drive-meter {
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  pointer-events:auto;border-radius:48px;color:white;background:#101411b8;
+  border:1px solid #ffffff3b;box-shadow:0 3px 18px #0001;
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)
+}
+#drive-toggle {
+  position:absolute;bottom:calc(var(--foot) + 70px);left:50%;transform:translateX(-50%);
+  height:42px;padding:0 19px;font-size:14px;font-weight:560;background:#fff;color:#161915
+}
+#drive-toggle .glyph {width:20px}
+#pedals {
+  position:absolute;inset:auto max(22px,env(safe-area-inset-right)) var(--foot) max(22px,env(safe-area-inset-left));
+  display:flex;align-items:center;justify-content:space-between;
+}
+#pedals>div {display:flex;gap:9px}
+#pedals button {
+  width:clamp(54px,7vw,80px);aspect-ratio:1;touch-action:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
+}
+#pedals .glyph {width:29px;height:29px;pointer-events:none}
+#pedals button[data-pedal=gas] {color:#171a18;background:#fffffff5}
+#pedals button.held {background:#f47a42;color:#1b1816;border-color:#ffc3a0;transform:scale(.94)}
+#pedals button[data-pedal=brake].held {background:#b83725;color:white}
+#drive-meter {position:absolute;left:50%;transform:translateX(-50%);bottom:72px;height:42px;padding:0 15px;font-size:11px;font-variant-numeric:tabular-nums;pointer-events:none}
+#drive-meter b {font-weight:550;font-size:20px}
+.driving #drive-toggle {left:calc(50% - 53px);bottom:calc(var(--foot) + 72px)}
+.driving #drive-meter {left:calc(50% + 59px)}
+.driving #ride-tray :is(#ride-speed,#ride-clean,#ride-share,i),.preparing #drive-toggle,.preparing #pedals,.ride-clean #drive-toggle {display:none}
+#ride-cameras {z-index:2}
+@media(max-width:680px){
+  #pedals {left:12px;right:12px;bottom:calc(var(--foot) + 66px)}
+  #pedals>div {gap:5px}
+  #pedals button {width:clamp(45px,14vw,61px)}
+  .driving #drive-meter {bottom:4px;left:50%;padding:0 9px;gap:4px;height:39px}
+  .driving #drive-toggle {bottom:var(--foot);left:calc(50% - 110px);height:52px;padding:0 12px;font-size:12px}
+  .driving #ride-tray {left:calc(50% + 52px)}
+  .driving #ride-cameras {left:calc(50% - 52px)}
+  #ride-zones button {min-width:80px}
+}
+@media(max-width:370px){
+  .driving #drive-toggle {left:calc(50% - 101px);padding:0 10px}
+  .driving #drive-toggle .glyph {display:none}
+  .driving #ride-tray {left:calc(50% + 39px)}
+  #drive-meter b {font-size:16px}
+}
+@media(max-height:530px) and (orientation:landscape){
+  #pedals {bottom:10px;left:10px;right:10px}
+  #drive-toggle,.driving #drive-toggle {bottom:62px;height:34px}
+  .driving #drive-meter {bottom:52px;height:34px;left:calc(50% + 59px)}
+  .driving #ride-tray {left:50%}
+  #ride-zones button {min-width:64px}
+  #ride-cameras {max-height:calc(100dvh - 116px);overflow:auto}
+}
+@media(min-width:681px) and (min-height:531px){
+  .driving #drive-toggle {left:calc(50% - 184px);height:54px;bottom:var(--foot)}
+  .driving #drive-meter {left:calc(50% + 172px);bottom:0;height:54px}
+}
+.drive-entry {
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  height:47px;border-radius:32px;background:#ffffffa8;padding:0 18px;
+  border:1px solid #fff9;font-weight:540;white-space:nowrap
+}
+.drive-entry:hover {background:#fff}
+#drive-small,:is(.immersive,.photo,.showcase,.riding) .drive-entry {display:none}
+@media(max-width:840px){
+  #drive-start {width:41px;height:41px;padding:0}
+  #drive-start span {display:none}
+}
+@media(max-width:540px) and (orientation:portrait){
+  #drive-start {display:none}
+  body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) #drive-small {
+    display:flex;position:absolute;left:calc(50% + 2px);bottom:calc(100% + 17px);
+    height:41px;padding:0 10px 0 7px;font-size:12px;gap:4px;
+  }
+  body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) #ride-small {
+    left:calc(50% - 2px);transform:translateX(-100%);padding:0 10px
+  }
+  :is(#ride-small,#drive-small) .glyph {width:17px}
+}
+@media(max-width:410px) and (orientation:portrait){
+  :is(#ride-small,#drive-small) .glyph {display:none}
+}
+@media(max-width:380px) and (orientation:portrait){
+  body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) #drive-small {height:38px}
+}
+@media(max-height:690px) and (orientation:portrait){
+  body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) #drive-small {bottom:calc(100% + 5px)}
+}
+@media(max-width:350px) and (orientation:portrait){
+  body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) :is(#ride-small,#drive-small) {
+    padding:0 6px;font-size:11px
+  }
+  body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) #drive-small {left:calc(50% - 4px)}
+  body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) #ride-small {left:calc(50% - 8px)}
+}

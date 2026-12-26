@@ -77,7 +77,7 @@ export class Foley {
   }
   update(ride) {
     if(!this.wheels)return;
-    this.listen(this.enabled && ride.playing && !ride.revealing && !ride.suspended && !document.hidden);
+    this.listen(this.enabled && ride.playing && ride.speed>0 && !ride.revealing && !ride.suspended && !document.hidden);
     if(!this.active)return;
     const {az,x,zoom}=ride.director.current;
     const {wetness}=ride.world.uniforms;

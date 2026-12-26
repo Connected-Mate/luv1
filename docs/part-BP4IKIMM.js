@@ -1,4 +1,4 @@
-import{a as ft,b as xe,d as mt}from"./part-TTVNPNXV.js";import{a as bt,b as be,e as yt,f as wt,h as kt,i as zt,p as Mt,q as Ue,r as St}from"./part-SOL6CZDT.js";import{a as _e,b as B,c as U,d as vt,e as ge,f as ht,g as ut,h as je,i as Oe,j as C,k as Y,m as xt,q as gt}from"./part-BXNBVV5T.js";import{A as tt,I as ot,Ja as lt,O as H,Q as at,T as rt,Ua as it,V as nt,Va as ee,W as st,d as pe,gb as ct,ia as ve,ka as he,o as et,p as fe,ra as ue,ua as Te,ub as dt,v as Le,vb as pt,x as me}from"./part-Z75PVCK7.js";async function Dt(r,e){let l=await xe(r,e,"blob");e?.throwIfAborted();let d=new Image,s=URL.createObjectURL(l),n=()=>d.removeAttribute("src");e?.addEventListener("abort",n,{once:!0});try{d.src=s,await d.decode(),e?.throwIfAborted();let t=new rt(d);return t.needsUpdate=!0,t.onUpdate=()=>{t.image={width:d.naturalWidth,height:d.naturalHeight},t.onUpdate=null,n()},t}finally{e?.removeEventListener("abort",n),URL.revokeObjectURL(s)}}async function Rt(r){globalThis.scheduler?.yield?await globalThis.scheduler.yield():await new Promise(e=>setTimeout(e,0)),r?.throwIfAborted()}var Ce=r=>ft("forest/"+r),At=r=>(r.wrapS=fe,r.magFilter=Le,r.needsUpdate=!0,r),Ft=["soil","detail","bank","stone","bark","barkNormal","fern","fir","grass","nettle","bough","wood","moss","needles","treeline"],Bt=()=>{let r=xt(719),e=Uint8Array.from({length:256*256*4},()=>r()*256),l=At(new Te(e,256,256));return l.wrapT=fe,l.generateMipmaps=!0,l.minFilter=me,l};async function uo(r,e){let l=[],d=!1;async function s(t){let a=t==="horizon"?await mt(Ce("forest.bin"),e):await Dt(Ce(t+".webp"),e);if(d){a.dispose();return}return l.push(a),t==="horizon"?a.mapping=et:(a.wrapS=a.wrapT=fe,a.anisotropy=t==="soil"||t==="detail"?4:2,["detail","treeline","barkNormal"].includes(t)||(a.colorSpace=ot)),r.initTexture(a),a}async function n(t){return xe(Ce(t+".bin"),e)}try{let[t,a,m,...c]=await Promise.all([n("bed"),n("wood"),s("horizon"),...Ft.map(s)]);if(e?.aborted)throw e.reason;await Rt(e);let v=gt(new Uint8Array(t)),z=new pt(r),b=z.fromEquirectangular(m);z.dispose();let w=At(new Te(v.data,4096,192));w.minFilter=Le;let g=Bt();l.push(w,g);let h={distanceRun:{value:0},elapsed:{value:0},horizon:{value:m},roadBed:{value:w},sun:{value:new at(.38,.235,-1).normalize()},grainMap:{value:g},sunMap:{value:null},floorMap:{value:null},forestMap:{value:null},worldOffset:{value:new H},axle:{value:new H(-.76,.76)},wetness:{value:new H(1,1)},contactY:{value:new H},moisture:{value:new H},lampOn:{value:1},lug:{value:0}};return Ft.forEach((y,k)=>h[y]={value:c[k]}),{track:v,uniforms:h,environment:b,wood:new Uint16Array(a),dispose(){l.forEach(y=>y.dispose()),b.dispose()}}}catch(t){throw d=!0,l.forEach(a=>a.dispose()),t}}var Yt=`
+import{a as ft,b as xe,d as mt}from"./part-RIXXT55R.js";import{a as bt,b as be,e as yt,f as wt,h as kt,i as zt,p as Mt,q as Ue,r as St}from"./part-OTOBFJZQ.js";import{a as _e,b as B,c as U,d as vt,e as ge,f as ht,g as ut,h as je,i as Oe,j as C,k as Y,m as xt,q as gt}from"./part-BXNBVV5T.js";import{A as tt,I as ot,Ja as lt,O as H,Q as at,T as rt,V as st,Va as it,W as nt,Wa as ee,d as pe,hb as ct,ia as ve,ka as he,o as et,p as fe,ra as ue,ua as Le,v as Ae,vb as dt,wb as pt,x as me}from"./part-AFEB2HRX.js";async function Dt(r,e){let l=await xe(r,e,"blob");e?.throwIfAborted();let d=new Image,n=URL.createObjectURL(l),s=()=>d.removeAttribute("src");e?.addEventListener("abort",s,{once:!0});try{d.src=n,await d.decode(),e?.throwIfAborted();let t=new rt(d);return t.needsUpdate=!0,t.onUpdate=()=>{t.image={width:d.naturalWidth,height:d.naturalHeight},t.onUpdate=null,s()},t}finally{e?.removeEventListener("abort",s),URL.revokeObjectURL(n)}}async function Tt(r){globalThis.scheduler?.yield?await globalThis.scheduler.yield():await new Promise(e=>setTimeout(e,0)),r?.throwIfAborted()}var Ce=r=>ft("forest/"+r),Ft=r=>(r.wrapS=fe,r.magFilter=Ae,r.needsUpdate=!0,r),Rt=["soil","detail","bank","stone","bark","barkNormal","fern","fir","grass","nettle","bough","wood","moss","needles","treeline"],Bt=()=>{let r=xt(719),e=Uint8Array.from({length:256*256*4},()=>r()*256),l=Ft(new Le(e,256,256));return l.wrapT=fe,l.generateMipmaps=!0,l.minFilter=me,l};async function uo(r,e){let l=[],d=!1;async function n(t){let a=t==="horizon"?await mt(Ce("forest.bin"),e):await Dt(Ce(t+".webp"),e);if(d){a.dispose();return}return l.push(a),t==="horizon"?a.mapping=et:(a.wrapS=a.wrapT=fe,a.anisotropy=t==="soil"||t==="detail"?4:2,["detail","treeline","barkNormal"].includes(t)||(a.colorSpace=ot)),r.initTexture(a),a}async function s(t){return xe(Ce(t+".bin"),e)}try{let[t,a,m,...c]=await Promise.all([s("bed"),s("wood"),n("horizon"),...Rt.map(n)]);if(e?.aborted)throw e.reason;await Tt(e);let v=gt(new Uint8Array(t)),z=new pt(r),b=z.fromEquirectangular(m);z.dispose();let w=Ft(new Le(v.data,4096,192));w.minFilter=Ae;let g=Bt();l.push(w,g);let h={crossTrack:{value:0},distanceRun:{value:0},elapsed:{value:0},horizon:{value:m},roadBed:{value:w},sun:{value:new at(.38,.235,-1).normalize()},grainMap:{value:g},sunMap:{value:null},floorMap:{value:null},forestMap:{value:null},worldOffset:{value:new H},axle:{value:new H(-.76,.76)},wetness:{value:new H(1,1)},contactY:{value:new H},moisture:{value:new H},lampOn:{value:1},lug:{value:0}};return Rt.forEach((y,k)=>h[y]={value:c[k]}),{track:v,uniforms:h,environment:b,wood:new Uint16Array(a),dispose(){l.forEach(y=>y.dispose()),b.dispose()}}}catch(t){throw d=!0,l.forEach(a=>a.dispose()),t}}var Yt=`
   uniform sampler2D sunMap;
   uniform vec3 sun;
   uniform vec2 worldOffset;
@@ -27,7 +27,7 @@ import{a as ft,b as xe,d as mt}from"./part-TTVNPNXV.js";import{a as bt,b as be,e
     return sunThrough(point,1.53);
   }
 `,ye=Yt+`
-  uniform float distanceRun,elapsed;
+  uniform float distanceRun,elapsed,crossTrack;
   uniform sampler2D roadBed,grainMap,floorMap;
   uniform vec2 axle,wetness;
   uniform float lampOn,lug;
@@ -107,7 +107,7 @@ import{a as ft,b as xe,d as mt}from"./part-TTVNPNXV.js";import{a as bt,b as be,e
         float halo=max(0.,dot(sun,r));
         bg=mix(bg,woodSky(r)*.75,.52*a)+vec3(4.,2.8,1.54)*pow(halo,260.);
         gl_FragColor=vec4(bg+vec3(20.,18.,12.)*pow(halo,43440.),0.);
-      }`}));return e.frustumCulled=!1,e.renderOrder=10,e.layers.enable(be),e}function Lt(r,e,l){let d=[];for(let s=l;s<r;s+=l)d.push(s),s>e&&(l=Math.min(s<17?.3125:.82,l*1.121));return[...d.map(s=>-s).reverse(),0,...d]}function $t(){let r=Lt(78,2.38,_e),e=Lt(42,.86,_e),l=[],d=[];for(let n=0;n<e.length;n++)for(let t=0;t<r.length;t++)if(l.push(r[t],0,e[n]),t>0&&n>0){let a=t+n*r.length,m=a-r.length;d.push(m-1,a-1,m,m,a-1,a)}let s=new he;return s.setAttribute("position",new ve(l,3)),s.setIndex(d),s}var Tt=`
+      }`}));return e.frustumCulled=!1,e.renderOrder=10,e.layers.enable(be),e}function At(r,e,l){let d=[];for(let n=l;n<r;n+=l)d.push(n),n>e&&(l=Math.min(n<17?.3125:.82,l*1.121));return[...d.map(n=>-n).reverse(),0,...d]}function $t(){let r=At(78,2.38,_e),e=At(42,.86,_e),l=[],d=[];for(let s=0;s<e.length;s++)for(let t=0;t<r.length;t++)if(l.push(r[t],0,e[s]),t>0&&s>0){let a=t+s*r.length,m=a-r.length;d.push(m-1,a-1,m,m,a-1,a)}let n=new he;return n.setAttribute("position",new ve(l,3)),n.setIndex(d),n}var Lt=`
   varying vec2 ground;
   varying vec3 world;
   uniform vec2 contactY;
@@ -128,14 +128,14 @@ import{a as ft,b as xe,d as mt}from"./part-TTVNPNXV.js";import{a as bt,b as be,e
     float decay=exp(-2.21*max(.0,d.x));
     return decay*(.032+spray*.029)*exp(-302.*z*z);
   }
-`,Xt=ye+Tt+`
+`,Xt=ye+Lt+`
   #include <shadowmap_pars_vertex>
   void main(){
     // Snap the high-density part of the grid to the scan, so stones do not
     // slide or pulse as the camera moves over a puddle.
     float x=position.x+mod(distanceRun,.0234375);
     float z=position.z;
-    ground=vec2(x-distanceRun,z);
+    ground=vec2(x-distanceRun,z+crossTrack);
     float r=abs(z);
     vec4 texel=bed(ground);
     float base=bedHeight(texel.r);
@@ -150,14 +150,14 @@ import{a as ft,b as xe,d as mt}from"./part-TTVNPNXV.js";import{a as bt,b as be,e
       float rise=dot(wetness,vec2(swell(vec2(x-axle.x,z),cells),swell(vec2(x-axle.y,z),cells)));
       h+=rise*(1.-smoothstep(-.012,.015,base));
     }
-    float verge=hills(ground.x,z);
-    h=mix(h,verge,smoothstep(1.34,2.24,r));
+    float verge=hills(ground.x,ground.y);
+    h=mix(h,verge,smoothstep(1.34,2.24,abs(ground.y)));
     world=bend(vec3(x,h,z+offsetZ(ground.x)));
     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
       vDirectionalShadowCoord[0]=directionalShadowMatrix[0]*vec4(world,1.);
     #endif
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
-  }`,Vt=ye+Pe+Tt+`
+  }`,Vt=ye+Pe+Lt+`
   #include <common>
   #include <shadowmap_pars_fragment>
   uniform sampler2D soil,detail,bank,mirror,moss,needles;
@@ -200,7 +200,7 @@ import{a as ft,b as xe,d as mt}from"./part-TTVNPNXV.js";import{a as bt,b as be,e
     return delta/max(.001,r)*sin(315.*dr)*exp(-2100.*dr*dr)*k*(.11+.18*rnd.w);
   }
   void main(){
-    float x=ground.x+distanceRun,r=abs(ground.y);
+    float x=ground.x+distanceRun,r=abs(ground.y-crossTrack);
     vec2 p=ground;
     vec4 scan=bed(p);
     vec2 uv=vec2(p.x,-p.y)/1.5;
@@ -208,7 +208,7 @@ import{a as ft,b as xe,d as mt}from"./part-TTVNPNXV.js";import{a as bt,b as be,e
     vec3 b=texture2D(soil,uv.yx*1.25+.36).rgb;
     vec3 normalTex=texture2D(detail,uv).rgb;
     float bedY=bedHeight(scan.r);
-    float bankFade=smoothstep(1.,1.94,r);
+    float bankFade=smoothstep(1.,1.94,abs(ground.y));
     float grass=mix(scan.g,1.,bankFade);
     float dry=clamp(.19+bedY*5.6+.5*grass,0.,1.);
     float softness=canopy(world);
@@ -242,8 +242,8 @@ import{a as ft,b as xe,d as mt}from"./part-TTVNPNXV.js";import{a as bt,b as be,e
     }
     float churn=.0,bubbles=.0;
     if(puddle>.01 && x>axle.x-.4 && x<4.3 && r<1.17) {
-      vec3 waves=wake(vec2(x-axle.x,p.y),jitter)*max(wetness.x,.45)
-        +wake(vec2(x-axle.y,p.y),jitter)*max(wetness.y,.5);
+      vec3 waves=wake(vec2(x-axle.x,p.y-crossTrack),jitter)*max(wetness.x,.45)
+        +wake(vec2(x-axle.y,p.y-crossTrack),jitter)*max(wetness.y,.5);
       vec4 microflow=texture2D(grainMap,p*vec2(104.,106.)/256.);
       vec4 eddy=texture2D(grainMap,p*vec2(26.66667,51.)/256.);
       churn=clamp(waves.z,0.,1.);
@@ -309,18 +309,18 @@ import{a as ft,b as xe,d as mt}from"./part-TTVNPNXV.js";import{a as bt,b as be,e
     }
     result=mix(result,ambient,glaze)*(1.-contact*.85*(1.-puddle*.81));
     // Contact darkening remains centred on the two ruts through a turn.
-    vec2 a0=vec2(x-axle.x,p.y),a1=vec2(x-axle.y,p.y);
+    vec2 a0=vec2(x-axle.x,p.y-crossTrack),a1=vec2(x-axle.y,p.y-crossTrack);
     float tire=ellipse(a0,vec2(.181,.117))+ellipse(a1,vec2(.181,.117));
     float close=ellipse(a0,vec2(.365,.223))+ellipse(a1,vec2(.365,.223));
-    float bodyShadow=ellipse(vec2(x+.05,p.y-.037),vec2(.881,.425));
+    float bodyShadow=ellipse(vec2(x+.05,p.y-crossTrack-.037),vec2(.881,.425));
     result*=max(.052,(1.-.826*tire)*(1.-.586*close)*(1.-.791*bodyShadow)*(1.+.17*churn));
     result+=puddle*(vec3(.027,.014,.006)*churn+vec3(.303,.269,.211)*bubbles)
       *(.41+.91*softness)*(1.-.69*bodyShadow);
-    float beam=ellipse(vec2(x+2.,p.y),vec2(1.14,.45));
+    float beam=ellipse(vec2(x+2.,p.y-crossTrack),vec2(1.14,.45));
     result+=vec3(.094,.108,.122)*lampOn*beam*(.17+.85*facing);
     float hold=.17*(1.-grass)+.22*stamp*trench+.19*bodyShadow;
     gl_FragColor=vec4(mist(result,world),min(.84,hold+.37*close+.28*tire+.32*churn));
-  }`;function Mo(r,e){return Ee(r,e,$t(),Xt,Vt)}function Ee(r,e,l,d,s){let n=()=>new nt(1,1,{type:e.extensions.has("EXT_color_buffer_float")?tt:void 0,generateMipmaps:!0,minFilter:me}),t=n(),a=n(),m=new H,c=new ct,v=new st().makeScale(1,-1,1);c.matrixAutoUpdate=c.matrixWorldAutoUpdate=!1;let z=new ee({side:pe,vertexColors:!0,vertexShader:`
+  }`;function Mo(r,e){return Ee(r,e,$t(),Xt,Vt)}function Ee(r,e,l,d,n){let s=()=>new st(1,1,{type:e.extensions.has("EXT_color_buffer_float")?tt:void 0,generateMipmaps:!0,minFilter:me}),t=s(),a=s(),m=new H,c=new ct,v=new nt().makeScale(1,-1,1);c.matrixAutoUpdate=c.matrixWorldAutoUpdate=!1;let z=new ee({side:pe,vertexColors:!0,vertexShader:`
       varying float y;
       varying vec3 normal3,tone;
       void main(){
@@ -335,7 +335,7 @@ import{a as ft,b as xe,d as mt}from"./part-TTVNPNXV.js";import{a as bt,b as be,e
         if(y<0.)discard;
         float bounce=dot(normal3,normalize(vec3(.58,.8,-1.)));
         gl_FragColor=vec4(.011+tone*(.29+.48*y+.19*bounce),1.);
-      }`}),b=new ue(l,new ee({lights:!0,uniforms:{...it.clone(dt.lights),...r,mirror:{value:t.texture},screen:{value:m}},vertexShader:d,fragmentShader:s}));b.frustumCulled=!1,b.receiveShadow=!0;function w(g,h,y,k,L,_,$=!1){let X=$?a:t;b.material.uniforms.mirror.value=X.texture,m.set(k,L);let G=Math.min(.52,1536/Math.max(k,L));X.setSize(Math.ceil(k*G),Math.ceil(L*G)),c.matrixWorld.multiplyMatrices(v,y.matrixWorld),c.matrixWorldInverse.copy(c.matrixWorld).invert(),c.position.setFromMatrixPosition(c.matrixWorld),c.projectionMatrix.copy(y.projectionMatrix);let V=g.getRenderTarget(),q=g.shadowMap.needsUpdate,Z=g.autoClear;try{g.shadowMap.needsUpdate=!1,g.setRenderTarget(X),$||(c.layers.set(bt),h.overrideMaterial=z,g.render(h,c),g.autoClear=!1,h.overrideMaterial=null),c.layers.set(be),_.cull(c,$),g.render(h,c)}finally{h.overrideMaterial=null,g.autoClear=Z,g.setRenderTarget(V),g.shadowMap.needsUpdate=q}}return{road:b,reflect:w,dispose(){b.geometry.dispose(),b.material.dispose(),t.dispose(),a.dispose(),z.dispose()}}}var _t=`
+      }`}),b=new ue(l,new ee({lights:!0,uniforms:{...it.clone(dt.lights),...r,mirror:{value:t.texture},screen:{value:m}},vertexShader:d,fragmentShader:n}));b.frustumCulled=!1,b.receiveShadow=!0;function w(g,h,y,k,A,_,$=!1){let X=$?a:t;b.material.uniforms.mirror.value=X.texture,m.set(k,A);let G=Math.min(.52,1536/Math.max(k,A));X.setSize(Math.ceil(k*G),Math.ceil(A*G)),c.matrixWorld.multiplyMatrices(v,y.matrixWorld),c.matrixWorldInverse.copy(c.matrixWorld).invert(),c.position.setFromMatrixPosition(c.matrixWorld),c.projectionMatrix.copy(y.projectionMatrix);let V=g.getRenderTarget(),q=g.shadowMap.needsUpdate,Z=g.autoClear;try{g.shadowMap.needsUpdate=!1,g.setRenderTarget(X),$||(c.layers.set(bt),h.overrideMaterial=z,g.render(h,c),g.autoClear=!1,h.overrideMaterial=null),c.layers.set(be),_.cull(c,$),g.render(h,c)}finally{h.overrideMaterial=null,g.autoClear=Z,g.setRenderTarget(V),g.shadowMap.needsUpdate=q}}return{road:b,reflect:w,dispose(){b.geometry.dispose(),b.material.dispose(),t.dispose(),a.dispose(),z.dispose()}}}var _t=`
   uniform sampler2D markings,stamps;
   mat2 rotateRoad(float theta){
     return mat2(cos(theta),sin(theta),-sin(theta),cos(theta));
@@ -392,7 +392,7 @@ import{a as ft,b as xe,d as mt}from"./part-TTVNPNXV.js";import{a as bt,b as be,e
       float joint=1.-smoothstep(.004,.012+blur,abs(w-.397));
       colour=mix(colour,iron,metal)*(1.-.533*joint);
     }
-  }`;var oe=.022;function Zt(){let r=[];for(let n=oe,t=oe;n<354;n+=t)r.push(n),n>1.92&&(t=Math.min(9,t*1.115));let e=[...r.map(n=>-n).reverse(),0,...r],l=[],d=[];for(let n=0;n<e.length;n++)for(let t=0;t<e.length;t++)if(l.push(e[t],0,e[n]),t>0&&n>0){let a=t+n*e.length,m=a-e.length;d.push(m-1,a-1,m,m,a-1,a)}for(let n of Mt)for(let[t,a]of St.entries()){let m=Ue-t*20,c=l.length/3;for(let v of[-1,1])l.push(n+v*7.048,1+a,m);t&&d.push(c-2,c-1,c,c,c-1,c+1)}let s=new he;return s.setAttribute("position",new ve(l,3)),s.setIndex(d),s}var jt=`
+  }`;var oe=.022;function Zt(){let r=[];for(let s=oe,t=oe;s<354;s+=t)r.push(s),s>1.92&&(t=Math.min(9,t*1.115));let e=[...r.map(s=>-s).reverse(),0,...r],l=[],d=[];for(let s=0;s<e.length;s++)for(let t=0;t<e.length;t++)if(l.push(e[t],0,e[s]),t>0&&s>0){let a=t+s*e.length,m=a-e.length;d.push(m-1,a-1,m,m,a-1,a)}for(let s of Mt)for(let[t,a]of St.entries()){let m=Ue-t*20,c=l.length/3;for(let v of[-1,1])l.push(s+v*7.048,1+a,m);t&&d.push(c-2,c-1,c,c,c-1,c+1)}let n=new he;return n.setAttribute("position",new ve(l,3)),n.setIndex(d),n}var jt=`
   uniform sampler2D profileMap;
   vec2 tarmac(vec2 p){
     float a=p.x+.229*sin(.494*p.y+.386*p.x)+.103*sin(2.44*p.y+.931*p.x);
@@ -590,4 +590,4 @@ import{a as ft,b as xe,d as mt}from"./part-TTVNPNXV.js";import{a as bt,b as be,e
     float gutter=exp(-kerb*11.325);
     colour*=1.-.483*gutter;
     gl_FragColor=vec4(haze(colour,world),.68*close+.21*contact);
-  }`,Uo=(r,e)=>Ee(r,e,Zt(),qt,Jt);var Kt=[[-75,0,20],[-75,67,18],[-18,67,13],[15,87,14],[75,87,21],[75,0,19]],{atan:we,atan2:Ne,abs:Qt,cos:A,sin:D,floor:S,hypot:W,min:ze,max:ke,exp:eo}=Math,Ie=60*vt,x=16384,M=x-1,F=(r,e)=>C(r[S(e)&M],r[S(e)+1&M],e-S(e)),He=(r,e)=>Ne(D(e-r),A(e-r)),We=(r,e)=>Ne(e[1]-r[1],r[0]-e[0]),to=(r,e)=>W(r[0]-e[0],r[1]-e[1]);function oo(r,[e,l,d],s){let t=new Float64Array(2049),a=t.slice(),m=We(r,[e,l]),c=He(m,We([e,l],s)),v=ze(.39,6.6/(d*1.6)),z=h=>h>=v?h-v*.5:v*(h/v)**3*(1-.5*h/v),b=h=>m+c*(h>.5?1-z(1-h)/(1-v):z(h)/(1-v));for(let h=1;h<=2048;h++){let y=b((h-.5)/2048);t[h]=t[h-1]-A(y),a[h]=a[h-1]+D(y)}let w=2*d*A(.5*c)/W(t[2048],a[2048]),g=[e+d*A(m),l-d*D(m)];return{entry:g,exit:[g[0]+w*t[2048],g[1]+w*a[2048]],size:2048*w,point(h){let y=Oe(h/w,0,2048),k=ze(2047,S(y));return[g[0]+w*C(t[k],t[k+1],y-k),g[1]+w*C(a[k],a[k+1],y-k),b(y/2048)]}}}function ao(){let r=Kt.map((n,t,a)=>oo(a.at(t-1),n,a[(t+1)%a.length])),e=[],l=0;function d(n){n.start=l,l+=n.size,e.push(n)}for(let[n,t]of r.entries()){let a=r.at(n-1).exit,m=t.entry,c=We(a,m);d({size:to(a,m),point:v=>[a[0]-A(c)*v,a[1]+D(c)*v,c]}),d(t)}let s=r.at(-1).exit[0]-17;return{total:l,point(n){let t=(n+s)%l,a=e.find(w=>t<w.start+w.size),[m,c,v]=a.point(t-a.start),z=ge*n/l,b=.282*D(5*z+.44)+.139*A(7*z-.62)+.077*D(11*z+1.23);return[m+D(v)*b,c+A(v)*b]}}}function Ge(r,e){return Y(-66.2,-65.94,r)*Y(65.48,65.21,r)*ke(Y(9.1,8.85,e),Y(51.5,51.8,e)*Y(44.14,43.89,r))}function ro(r,e,l){if(!r)return 0;let d=(m,c,v,z)=>{let b=v/m*256-.5,w=z/m*256-.5,g=S(b),h=S(w),y=c+((h&255)<<9),k=c+((h+1&255)<<9),L=2*(g&255),_=2*(g+1&255);return C(C(r[y+L],r[y+_],b-g),C(r[k+L],r[k+_],b-g),w-h)/255},s=Ge(e,l),n=s?(d(1.82,0,e,l)-.7)*.043:0;if(s===1)return n;let t=e+.229*D(.494*l+.386*e)+.103*D(2.44*l+.931*e),a=l+.143*A(.613*l-1.6*e);return C((d(3,1,t,a)-.62)*.011,n,s)}function Io(r,e=!1){let l=ao(),d=l.total/x,s=()=>new Float64Array(x),n=s(),t=s(),a=new Float64Array(x+1),m=s(),c=s(),v=s(),z=s(),b=s(),w=s(),g=s(),h=s(),y=new Float64Array(x+1);function k(o,f,i,u=0){let O=Math.ceil(i*2.7/d),P=Array.from({length:2*O+1},(R,j)=>eo(-.5*((j-O)*d/i)**2)),N=P.reduce((R,j)=>R+j,0);for(let R=0;R<x;R++){let j=0;for(let E=0;E<P.length;E++)j+=f[R+E-O+u&M]*P[E];o[R]=j/N}}for(let o=0;o<x;o++)[n[o],t[o]]=l.point(o*d);for(let o=0;o<x;o++){let f=o-1&M,i=o+1&M;m[o]=Ne(t[i]-t[f],n[f]-n[i]),a[o+1]=a[o]+W(n[i]-n[o],t[i]-t[o])}let L=a[x];for(let o=0;o<x;o++){let f=o-4&M,i=o+4&M,u=c[o]=He(m[f],m[i])/W(n[i]-n[f],t[i]-t[f]);b[o]=8.38-3.04*Y(.001,.074,Qt(u))-.24*Ge(n[o],t[o])}k(v,b,3.54,Math.round(1.31/d));let _=new Float64Array(x+1);for(let o=0;o<x;o++)_[o+1]=_[o]+2*(a[o+1]-a[o])/(v[o]+v[o+1&M]);let $=_[x];for(let o=0,f=0;o<x;o++){let i=o*$/x;for(;_[f+1]<i;)f++;let u=(i-_[f])/(_[f+1]-_[f]);y[o]=C(a[f],a[f+1],u),v[o]*=$/60}y[x]=L;for(let o=0;o<x;o++){let f=o-1&M,i=o+1&M;w[o]=v[o]*(v[i]-v[f])/W(n[i]-n[f],t[i]-t[f]),b[o]=we(c[o]*v[o]**2/9.81)}k(z,b,1.15,Math.round(.7/d));function X(o){let f=e?.2831:o?.2856:.2851,i=e?o?.055:.0605:.0548,u=e?o?.055:.06746:o?.0532:.0646,O=s(),P=s(),N=s(),R=s(),j=s();for(let p=0;p<x;p++){let T=Z(a[p]+U),K=F(z,T),re=A(K),Se=D(K),Q=o?we(c[p]*(U-B)*re)/.897:0,ne=.897*D(Q),Be=-.442*D(Q)*re-A(Q)*Se,se=A(Q)*re-.442*D(Q)*Se,le=W(ne,se),De=W(i*le,u*Be),Ct=(f-i)*le+De;O[p]=Ct-f*re;let Pt=o?W(1,c[p]*(U-B)):1;j[p]=Pt/(f-i+i*i*le/De);let Ye=Be*((f-i)/le+(i*i-u*u)/De),$e=m[p],ie=A($e),ce=D($e),Xe=(o?B-U:0)+Ye*ne,Ve=f*Se+Ye*se,Ze=n[p]+Xe*ie+Ve*ce,qe=t[p]-Xe*ce+Ve*ie;R[p]=Ge(Ze,qe);let Je=ie*se+ce*ne,Ke=ie*ne-ce*se,Re=-1;for(let Fe=-3;Fe<=3;Fe++){let de=.022*Fe,Et=Ze+de*Je,It=qe+de*Ke,Ae=Qe=>ro(r,Et-Qe*Ke,It+Qe*Je),Ht=Ae(0),Wt=ke(Ae(-.015),Ae(.015));Re=ke(Re,ke(Ht,Wt-.00193)-de*de/(2*f))}h[p]=Re-.0053-.00236*R[p]}k(P,h,.046),k(g,P,.112);let E=0,J=0;for(let p=0;p<x*2;p++){let T=p&M,K=(a[T+1]-a[T])/v[T];J+=K*(590*(g[T]-E)-32*J),N[T]=E+=J*K}for(let p=0;p<x;p++)P[p]+=O[p],N[p]+=O[p];let I=new Float64Array(x+1);for(let p=0;p<x;p++)I[p+1]=I[p]+.5*(a[p+1]-a[p])*(j[p]+j[p+1&M]);let Me=ge*Math.round(I[x]/ge)/I[x];function ae(p){let T=ze(x-1,S(p));return C(I[T],I[T+1],p-T)*Me}return{bump:P,response:N,granite:R,rotation:ae}}let G=X(!0),V=X(!1);function q(o){let f=S(o/Ie),i=(o/Ie-f)*x,u=ze(x-1,S(i));return f*L+C(y[u],y[u+1],i-u)}function Z(o){let f=o-L*S(o/L),i=Oe(S(x*f/L),0,x-1);for(;i&&a[i]>f;)i--;for(;i<x-1&&a[i+1]<=f;)i++;return i+(f-a[i])/(a[i+1]-a[i])}function Ut(o){let f=q(o),i=Z(f),u=Z(f-U),O=m[S(u)&M]+He(m[S(u)&M],m[S(u)+1&M])*(u-S(u)),P=F(n,u)-U*A(O),N=F(t,u)+U*D(O),R=F(c,u),j=F(v,i),E=F(z,i),J=we(R*(U-B)*A(E)),I=F(G.bump,u),Me=F(V.bump,u),ae=F(G.response,u),p=F(V.response,u),T=we((p-ae)/(U-B))-.0037*F(w,i);return{x:P,z:N,theta:O,front:I,rear:Me,frontX:B,rearX:U,pitch:T,yaw:0,lean:E,steer:J,heave:(ae+p)*.5,frontRoll:G.rotation(u),rearRoll:V.rotation(u),curve:R,velocity:j,filmFront:0,filmRear:0,wetFront:0,wetRear:0,settsFront:F(G.granite,u),settsRear:F(V.granite,u)}}return{period:Ie,lap:L,pose:Ut,travel:q,speedKmh:o=>3.6*F(v,Z(q(o)))}}export{Dt as a,Rt as b,Bt as c,uo as d,Yt as e,ye as f,Pe as g,xo as h,Mo as i,Oo as j,Uo as k,Ge as l,ro as m,Io as n};
+  }`,Uo=(r,e)=>Ee(r,e,Zt(),qt,Jt);var Kt=[[-75,0,20],[-75,67,18],[-18,67,13],[15,87,14],[75,87,21],[75,0,19]],{atan:we,atan2:Ne,abs:Qt,cos:F,sin:D,floor:S,hypot:W,min:ze,max:ke,exp:eo}=Math,Ie=60*vt,x=16384,M=x-1,R=(r,e)=>C(r[S(e)&M],r[S(e)+1&M],e-S(e)),He=(r,e)=>Ne(D(e-r),F(e-r)),We=(r,e)=>Ne(e[1]-r[1],r[0]-e[0]),to=(r,e)=>W(r[0]-e[0],r[1]-e[1]);function oo(r,[e,l,d],n){let t=new Float64Array(2049),a=t.slice(),m=We(r,[e,l]),c=He(m,We([e,l],n)),v=ze(.39,6.6/(d*1.6)),z=h=>h>=v?h-v*.5:v*(h/v)**3*(1-.5*h/v),b=h=>m+c*(h>.5?1-z(1-h)/(1-v):z(h)/(1-v));for(let h=1;h<=2048;h++){let y=b((h-.5)/2048);t[h]=t[h-1]-F(y),a[h]=a[h-1]+D(y)}let w=2*d*F(.5*c)/W(t[2048],a[2048]),g=[e+d*F(m),l-d*D(m)];return{entry:g,exit:[g[0]+w*t[2048],g[1]+w*a[2048]],size:2048*w,point(h){let y=Oe(h/w,0,2048),k=ze(2047,S(y));return[g[0]+w*C(t[k],t[k+1],y-k),g[1]+w*C(a[k],a[k+1],y-k),b(y/2048)]}}}function ao(){let r=Kt.map((s,t,a)=>oo(a.at(t-1),s,a[(t+1)%a.length])),e=[],l=0;function d(s){s.start=l,l+=s.size,e.push(s)}for(let[s,t]of r.entries()){let a=r.at(s-1).exit,m=t.entry,c=We(a,m);d({size:to(a,m),point:v=>[a[0]-F(c)*v,a[1]+D(c)*v,c]}),d(t)}let n=r.at(-1).exit[0]-17;return{total:l,point(s){let t=(s+n)%l,a=e.find(w=>t<w.start+w.size),[m,c,v]=a.point(t-a.start),z=ge*s/l,b=.282*D(5*z+.44)+.139*F(7*z-.62)+.077*D(11*z+1.23);return[m+D(v)*b,c+F(v)*b]}}}function Ge(r,e){return Y(-66.2,-65.94,r)*Y(65.48,65.21,r)*ke(Y(9.1,8.85,e),Y(51.5,51.8,e)*Y(44.14,43.89,r))}function ro(r,e,l){if(!r)return 0;let d=(m,c,v,z)=>{let b=v/m*256-.5,w=z/m*256-.5,g=S(b),h=S(w),y=c+((h&255)<<9),k=c+((h+1&255)<<9),A=2*(g&255),_=2*(g+1&255);return C(C(r[y+A],r[y+_],b-g),C(r[k+A],r[k+_],b-g),w-h)/255},n=Ge(e,l),s=n?(d(1.82,0,e,l)-.7)*.043:0;if(n===1)return s;let t=e+.229*D(.494*l+.386*e)+.103*D(2.44*l+.931*e),a=l+.143*F(.613*l-1.6*e);return C((d(3,1,t,a)-.62)*.011,s,n)}function Io(r,e=!1){let l=ao(),d=l.total/x,n=()=>new Float64Array(x),s=n(),t=n(),a=new Float64Array(x+1),m=n(),c=n(),v=n(),z=n(),b=n(),w=n(),g=n(),h=n(),y=new Float64Array(x+1);function k(o,f,i,u=0){let O=Math.ceil(i*2.7/d),P=Array.from({length:2*O+1},(T,j)=>eo(-.5*((j-O)*d/i)**2)),N=P.reduce((T,j)=>T+j,0);for(let T=0;T<x;T++){let j=0;for(let E=0;E<P.length;E++)j+=f[T+E-O+u&M]*P[E];o[T]=j/N}}for(let o=0;o<x;o++)[s[o],t[o]]=l.point(o*d);for(let o=0;o<x;o++){let f=o-1&M,i=o+1&M;m[o]=Ne(t[i]-t[f],s[f]-s[i]),a[o+1]=a[o]+W(s[i]-s[o],t[i]-t[o])}let A=a[x];for(let o=0;o<x;o++){let f=o-4&M,i=o+4&M,u=c[o]=He(m[f],m[i])/W(s[i]-s[f],t[i]-t[f]);b[o]=8.38-3.04*Y(.001,.074,Qt(u))-.24*Ge(s[o],t[o])}k(v,b,3.54,Math.round(1.31/d));let _=new Float64Array(x+1);for(let o=0;o<x;o++)_[o+1]=_[o]+2*(a[o+1]-a[o])/(v[o]+v[o+1&M]);let $=_[x];for(let o=0,f=0;o<x;o++){let i=o*$/x;for(;_[f+1]<i;)f++;let u=(i-_[f])/(_[f+1]-_[f]);y[o]=C(a[f],a[f+1],u),v[o]*=$/60}y[x]=A;for(let o=0;o<x;o++){let f=o-1&M,i=o+1&M;w[o]=v[o]*(v[i]-v[f])/W(s[i]-s[f],t[i]-t[f]),b[o]=we(c[o]*v[o]**2/9.81)}k(z,b,1.15,Math.round(.7/d));function X(o){let f=e?.2831:o?.2856:.2851,i=e?o?.055:.0605:.0548,u=e?o?.055:.06746:o?.0532:.0646,O=n(),P=n(),N=n(),T=n(),j=n();for(let p=0;p<x;p++){let L=Z(a[p]+U),K=R(z,L),re=F(K),Se=D(K),Q=o?we(c[p]*(U-B)*re)/.897:0,se=.897*D(Q),Be=-.442*D(Q)*re-F(Q)*Se,ne=F(Q)*re-.442*D(Q)*Se,le=W(se,ne),De=W(i*le,u*Be),Ct=(f-i)*le+De;O[p]=Ct-f*re;let Pt=o?W(1,c[p]*(U-B)):1;j[p]=Pt/(f-i+i*i*le/De);let Ye=Be*((f-i)/le+(i*i-u*u)/De),$e=m[p],ie=F($e),ce=D($e),Xe=(o?B-U:0)+Ye*se,Ve=f*Se+Ye*ne,Ze=s[p]+Xe*ie+Ve*ce,qe=t[p]-Xe*ce+Ve*ie;T[p]=Ge(Ze,qe);let Je=ie*ne+ce*se,Ke=ie*se-ce*ne,Te=-1;for(let Re=-3;Re<=3;Re++){let de=.022*Re,Et=Ze+de*Je,It=qe+de*Ke,Fe=Qe=>ro(r,Et-Qe*Ke,It+Qe*Je),Ht=Fe(0),Wt=ke(Fe(-.015),Fe(.015));Te=ke(Te,ke(Ht,Wt-.00193)-de*de/(2*f))}h[p]=Te-.0053-.00236*T[p]}k(P,h,.046),k(g,P,.112);let E=0,J=0;for(let p=0;p<x*2;p++){let L=p&M,K=(a[L+1]-a[L])/v[L];J+=K*(590*(g[L]-E)-32*J),N[L]=E+=J*K}for(let p=0;p<x;p++)P[p]+=O[p],N[p]+=O[p];let I=new Float64Array(x+1);for(let p=0;p<x;p++)I[p+1]=I[p]+.5*(a[p+1]-a[p])*(j[p]+j[p+1&M]);let Me=ge*Math.round(I[x]/ge)/I[x];function ae(p){let L=ze(x-1,S(p));return C(I[L],I[L+1],p-L)*Me}return{bump:P,response:N,granite:T,rotation:ae}}let G=X(!0),V=X(!1);function q(o){let f=S(o/Ie),i=(o/Ie-f)*x,u=ze(x-1,S(i));return f*A+C(y[u],y[u+1],i-u)}function Z(o){let f=o-A*S(o/A),i=Oe(S(x*f/A),0,x-1);for(;i&&a[i]>f;)i--;for(;i<x-1&&a[i+1]<=f;)i++;return i+(f-a[i])/(a[i+1]-a[i])}function Ut(o){let f=q(o),i=Z(f),u=Z(f-U),O=m[S(u)&M]+He(m[S(u)&M],m[S(u)+1&M])*(u-S(u)),P=R(s,u)-U*F(O),N=R(t,u)+U*D(O),T=R(c,u),j=R(v,i),E=R(z,i),J=we(T*(U-B)*F(E)),I=R(G.bump,u),Me=R(V.bump,u),ae=R(G.response,u),p=R(V.response,u),L=we((p-ae)/(U-B))-.0037*R(w,i);return{x:P,z:N,theta:O,front:I,rear:Me,frontX:B,rearX:U,pitch:L,yaw:0,lean:E,steer:J,heave:(ae+p)*.5,frontRoll:G.rotation(u),rearRoll:V.rotation(u),curve:T,velocity:j,filmFront:0,filmRear:0,wetFront:0,wetRear:0,settsFront:R(G.granite,u),settsRear:R(V.granite,u)}}return{period:Ie,lap:A,pose:Ut,travel:q,speedKmh:o=>3.6*R(v,Z(q(o)))}}export{Dt as a,Tt as b,Bt as c,uo as d,Yt as e,ye as f,Pe as g,xo as h,Mo as i,Oo as j,Uo as k,Ge as l,ro as m,Io as n};

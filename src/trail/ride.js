@@ -8,6 +8,7 @@ import {Optics} from './optics.js';
 import {rearView} from './mirrors.js';
 import {spray} from './spray.js';
 import {roadSpray} from '../city/sheen.js';
+import {Drive} from './drive.js';
 import {Director} from './director.js';
 import {Foley} from './foley.js';
 import {PROJECTION,REFLECTED} from './projection.js';
@@ -15,7 +16,7 @@ import {PROJECTION,REFLECTED} from './projection.js';
 export async function makeRide(studio,signal,load=landscape) {
   const {renderer}=studio;
   if(signal.aborted)return;
-  const world=await load(renderer,signal,studio.config.tyres===10);
+  const world=await load(renderer,signal,studio.config.tyres===10,studio);
   if(signal?.aborted){world.dispose();return;}
   const ride=new Ride(studio,world);
   const previous=renderer.getRenderTarget();
@@ -40,7 +41,7 @@ class Ride {
   constructor(studio,world) {
     this.studio=studio;
     this.world=world;
-    this.zone=world.city?'paris':'forest';
+    this.zone=world.indoor?'studio':world.city?'paris':'forest';
     this.scene=new Scene();
     this.scene.matrixWorldAutoUpdate=false;
     this.scene.environment=world.environment.texture;
@@ -54,9 +55,13 @@ class Ride {
     this.terrain=world.terrain||terrain(world.uniforms,studio.renderer);
     this.scenery=world.scenery||grove(world,studio.renderer);
     this.optics=new Optics(studio.renderer,world.uniforms,world.light);
-    this.spray=(world.city?roadSpray:spray)(world.uniforms,this.optics.uniforms.screen);
+    this.spray=world.indoor?{objects:[],shutter:{},dispose(){}}:(world.city?roadSpray:spray)(world.uniforms,this.optics.uniforms.screen);
     this.scene.add(this.sky,this.terrain.road,...this.scenery.objects,...this.spray.objects,this.bike.root);
     const key=this.key=new DirectionalLight(0xffdeb1,6.65);
+    if(world.indoor){
+      key.color.set(0xfffaf3);key.intensity=2.15;key.shadow.intensity=.68;
+      this.scene.environmentIntensity=.83;
+    }
     key.position.copy(world.uniforms.sun.value).multiplyScalar(5);
     key.position.y+=.6;
     key.castShadow=true;key.shadow.mapSize.set(1024,1024);
@@ -78,6 +83,12 @@ class Ride {
     this.luggage=studio.config.extra>=39 || !!studio.config.rack;
     this.exposure=studio.renderer.toneMappingExposure;
     this.look=new Vector3();
+  }
+  manual(active){
+    this.drive=active?new Drive(this.zone):null;
+    this.match=null;
+    this.playing=true;this.last=undefined;this.speed=active?0:1;
+    this.director.switchTo(active?'follow':'film',true);
   }
   fit(still=!this.playing){
     const {canvas,renderer}=this.studio;
@@ -180,6 +191,10 @@ class Ride {
     // At riding distance keep the path in focus as well as the bars.
     const opening=city?mix(.00305,.0072,smooth(.74,1.104,shot.zoom)):.0115;
     this.optics.uniforms.aperture.value=mix(opening,.00175,r)+.0065*dial;
+    if(this.drive&&this.director.mode==='follow'){
+      this.optics.uniforms.aperture.value=.0011;
+      c.rotateX(-.09*Math.tan(c.fov*Math.PI/360));
+    }
     if(this.match)this.alignCamera(dt);
     c.updateProjectionMatrix();c.updateMatrixWorld();
   }
@@ -188,7 +203,11 @@ class Ride {
     const first=this.last===undefined;
     const dt=this.last?clamp((timestamp-this.last)/1000,0,.079):0;
     if(this.playing&&!this.suspended) {
-      this.time+=dt*this.speed;
+      if(this.drive){
+        this.time=this.drive.step(dt,this.world.track,this.time);
+        this.speed=this.drive.rate;
+        this.reportSpeed?.(Math.round(this.drive.velocity*3.6));
+      }else this.time+=dt*this.speed;
       this.load=(this.load??0)*.94+dt*.06;
       // Protect interaction latency on slower mobile GPUs, without
       // changing the physical simulation or resizing the page layout.
@@ -209,7 +228,7 @@ class Ride {
     // animation frames. Start the clock when it is on screen so the
     // second frame does not jump half a metre down the track.
     if(first)this.last=Math.max(timestamp,performance.now()-8);
-    if(!held&&!this.suspended && (this.playing||this.director.from||this.match))this.studio.request();
+    if(!held&&!this.suspended && ((this.playing&&(!this.drive||this.drive.active))||this.director.from||this.match))this.studio.request();
   }
   capture(output,thumbnail=false) {
     const {canvas}=this.studio;
@@ -226,6 +245,7 @@ class Ride {
     const {renderer,canvas}=this.studio;
     const d=SPEED*this.time;
     let pose=this.world.track.pose(d);
+    if(this.drive)pose=this.drive.pose(pose,this.world.track,d);
     // Keep the grips and instrument aligned with the chassis through the
     // dissolve, even when the new road starts on a bend.
     if(this.match){
@@ -235,12 +255,15 @@ class Ride {
     const u=this.world.uniforms;
     this.motion=pose;
     this.spray.shutter.value=this.playing?this.speed:0;
-    if(this.world.city) {
+    if(this.world.indoor){
+      this.world.advance(this,pose);
+    }else if(this.world.city) {
       this.world.advance(this,pose);
       this.optics.motion=pose;
     }else{
+      u.crossTrack.value=this.drive?.offset||0;
       u.distanceRun.value=wrap(d);
-      u.worldOffset.value.set(-u.distanceRun.value,lane(-u.distanceRun.value));
+      u.worldOffset.value.set(-u.distanceRun.value,lane(-u.distanceRun.value)+(this.drive?.offset||0));
       u.contactY.value.set(pose.front,pose.rear);
       u.elapsed.value=this.time%30;
       u.wetness.value.set(pose.wetFront,pose.wetRear);

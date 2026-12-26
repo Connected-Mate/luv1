@@ -13,18 +13,18 @@
   </script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23161615'/%3E%3Cpath d='M20 14h9v28h17v8H20z' fill='white'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://www.datocms-assets.com" crossorigin>
-  <link rel="modulepreload" href="part-2H6YZI5G.js">
-  <link rel="modulepreload" href="part-OZVTZXDG.js">
-  <link rel="modulepreload" href="part-Z75PVCK7.js">
-  <link rel="modulepreload" href="part-VTP464JR.js">
-  <link rel="modulepreload" href="part-TTVNPNXV.js">
+  <link rel="modulepreload" href="part-W6KGQK2S.js">
+  <link rel="modulepreload" href="part-MMJMGJ34.js">
+  <link rel="modulepreload" href="part-AFEB2HRX.js">
+  <link rel="modulepreload" href="part-G7NNHZIB.js">
+  <link rel="modulepreload" href="part-RIXXT55R.js">
   <link rel="modulepreload" href="part-ADHMEPU5.js">
   <link rel="modulepreload" href="part-BXNBVV5T.js">
   <link rel="preload" href="https://www.datocms-assets.com/196652/1787317812-base_frame.glb" as="fetch" crossorigin>
   <link rel="preload" href="draco/draco_decoder.wasm" as="fetch" crossorigin>
   <link rel="preload" href="geist.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=0621b17e6f7d">
-  <script data-city-worker="city-worker.js?v=76ec7d40f932" type="module" src="app.js?v=592e9609472c"></script>
+  <link rel="stylesheet" href="style.css?v=db555c8204c0">
+  <script data-city-worker="city-worker.js?v=14550015db9e" type="module" src="app.js?v=cffe966fd37f"></script>
 </head>
 <body>
   <main>
@@ -49,6 +49,7 @@
             <button type="button" lang="en" aria-label="EN · English" aria-pressed="false" data-lang="en">EN</button>
           </div>
           <button data-act="ride" class="ride-entry" id="ride-start" disabled></button>
+          <button data-act="drive" class="drive-entry" id="drive-start" disabled></button>
           <button data-ride="exit" id="ride-exit" class="primary"></button>
           <button data-act="place" class="primary" id="place-button" disabled></button>
           <button data-act="exit-space" class="primary" id="exit-space">Quitter</button>
@@ -67,8 +68,15 @@
       <div id="space-tools" hidden></div>
       <div id="ride-tools" hidden>
         <div id="ride-zones" role="group">
+          <button data-ride="zone" data-zone="studio"></button>
           <button data-ride="zone" data-zone="forest"></button>
           <button data-ride="zone" data-zone="paris"></button>
+        </div>
+        <button id="drive-toggle" data-ride="drive"></button>
+        <div id="pedals" hidden>
+          <div><button data-pedal="left"></button><button data-pedal="right"></button></div>
+          <div id="drive-meter"><b>0</b> km/h</div>
+          <div><button data-pedal="brake"></button><button data-pedal="gas"></button></div>
         </div>
         <div id="ride-progress" class="sr" role="status"></div>
         <div id="ride-tray" role="group">
@@ -98,6 +106,7 @@
           <button data-act="expand" id="expand" class="utility" aria-pressed="false" aria-label="Agrandir"></button>
         </div>
         <button data-act="ride" class="ride-entry" id="ride-small" disabled></button>
+        <button data-act="drive" class="drive-entry" id="drive-small" disabled></button>
         <div class="helpers end">
           <button data-act="specs" id="spec-button" class="utility" aria-controls="drawer" aria-expanded="false" aria-label="Dimensions"></button>
           <button data-act="share" id="share" class="utility" aria-label="Partager"></button>
