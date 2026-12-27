@@ -100,7 +100,7 @@ function pavement(b,x,X){
     b.quad([end,.129,z+.295],[end,.151,k],[end,-6.02,k],[end,-6.02,z+.295],0x897d72);
   }
 }
-function terrace(b,lanterns){
+function terrace(b,lanterns,lamps){
   const z=-6.134;
   for(const [a,d] of [[-288,-82.041],[-67.959,129.56],[143.63,288]]){
     pavement(b,a,d);
@@ -114,6 +114,7 @@ function terrace(b,lanterns){
         }
       }
       if(lighting||grille)foot(b,x,z);
+      if(lighting)lamps.push([x,z-.265]);
       if(lighting)lanterns.put(lamp,b,x,1.113,z-.265,.931,.926,.931);
       pts=x;
     };
@@ -170,10 +171,10 @@ function horizon(group,material){
   }
   group.add(b.mesh(material));
 }
-export function rive(group,material){
+export function rive(group,material,lamps=[]){
   const lib=new Library();
   const b=new Batch();
-  terrace(b,lib);
+  terrace(b,lib,lamps);
   farBank(b,lib);
   group.add(b.mesh(material));
   for(const x of bridges)bridge(group,material,lib,x,apron);

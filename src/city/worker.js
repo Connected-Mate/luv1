@@ -5,7 +5,7 @@ import {construction} from './construction.js';
 // the entire neighbourhood. Shaders and uniforms stay on the main thread.
 const slots=['stone','clear','paint','glazing','timber','crown'];
 const palette=Object.fromEntries(slots.map(name=>[name,new MeshBasicMaterial({name})]));
-const {group,plots}=construction(palette);
+const {group,plots,lamps}=construction(palette);
 const buffers=new Set();
 function pack(a){
   buffers.add(a.array.buffer);
@@ -22,4 +22,4 @@ const meshes=group.children.map(m=>{
     colours:m.isInstancedMesh?pack(m.instanceColor):null,
   };
 });
-self.postMessage({plots,meshes},[...buffers]);
+self.postMessage({plots,lamps,meshes},[...buffers]);

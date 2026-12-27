@@ -5,6 +5,7 @@ import {
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 import {RADIUS,SPEED,lane,wrap,mix,smooth} from './track.js';
 import {sunlight} from './world.js';
+import {atmosphere,conditions} from './weather.js';
 import {contact} from '../city/contact.js';
 
 // The HDR channel distinguishes scenery (0), bodywork (1) and rotating
@@ -28,6 +29,7 @@ const fragment=`
   #endif
   varying vec2 coord;
   varying vec3 ray;
+  ${atmosphere}
   float noise(vec2 p) {return fract(52.982*fract(dot(p,vec2(.06711,.005837))));}
   // A velocity blur restricted to opaque pixels would freeze the spokes
   // in place, especially near 30 Hz. Integrate through the open parts of
@@ -151,6 +153,7 @@ const fragment=`
     vec3 fine=textureLod(capture,uv,3.).rgb;
     vec3 bloom=.4*fine+.4*textureLod(capture,uv,5.).rgb+.2*textureLod(capture,uv,7.).rgb;
     color+=.135*max(vec3(0.),bloom-.38)+air(ray,fogRange,seed);
+    color=illuminate(color,eye+ray*metres,metres,center.a);
     vec2 loc=uv-.5;
     color*=1.-.61*dot(loc,loc);
     gl_FragColor=vec4(film(color),1.);
@@ -168,7 +171,7 @@ export class Optics {
     });
     this.matrix=new Matrix4();
     this.uniforms={
-      capture:{value:this.target.texture},depth:{value:this.target.depthTexture},
+      ...conditions(),capture:{value:this.target.texture},depth:{value:this.target.depthTexture},
       screen:{value:new Vector2()},movement:{value:new Vector4()},turn:{value:0},
       focus:{value:3.8},near:{value:.04},far:{value:85},
       aperture:{value:.0115},exposure:{value:.874},

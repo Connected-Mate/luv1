@@ -18,9 +18,10 @@ export function construction(palette){
     group.add(pane);
   }
   pavement(group,stone);
-  furnishings(group,stone);
-  rive(group,stone);
+  const lamps=[];
+  furnishings(group,stone,lamps);
+  rive(group,stone,lamps);
   parks(group,palette);
   parked(group,palette);
-  return {group,plots:plots.map(({edge,H})=>({edge:edge.id,H}))};
+  return {group,lamps,plots:plots.map(({edge,H})=>({edge:edge.id,H}))};
 }

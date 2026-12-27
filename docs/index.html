@@ -13,18 +13,18 @@
   </script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23161615'/%3E%3Cpath d='M20 14h9v28h17v8H20z' fill='white'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://www.datocms-assets.com" crossorigin>
-  <link rel="modulepreload" href="part-W6KGQK2S.js">
-  <link rel="modulepreload" href="part-MMJMGJ34.js">
-  <link rel="modulepreload" href="part-AFEB2HRX.js">
-  <link rel="modulepreload" href="part-G7NNHZIB.js">
-  <link rel="modulepreload" href="part-RIXXT55R.js">
+  <link rel="modulepreload" href="part-M3WRACSX.js">
+  <link rel="modulepreload" href="part-DPQCDLL6.js">
+  <link rel="modulepreload" href="part-BFQIH46I.js">
+  <link rel="modulepreload" href="part-QO2JU37O.js">
+  <link rel="modulepreload" href="part-BTWMJZUB.js">
   <link rel="modulepreload" href="part-ADHMEPU5.js">
   <link rel="modulepreload" href="part-BXNBVV5T.js">
   <link rel="preload" href="https://www.datocms-assets.com/196652/1787317812-base_frame.glb" as="fetch" crossorigin>
   <link rel="preload" href="draco/draco_decoder.wasm" as="fetch" crossorigin>
   <link rel="preload" href="geist.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=db555c8204c0">
-  <script data-city-worker="city-worker.js?v=14550015db9e" type="module" src="app.js?v=cffe966fd37f"></script>
+  <link rel="stylesheet" href="style.css?v=1b18a543d8db">
+  <script data-city-worker="city-worker.js?v=8908dbe8d515" type="module" src="app.js?v=ebdada67fa12"></script>
 </head>
 <body>
   <main>
@@ -77,6 +77,13 @@
           <div><button data-pedal="left"></button><button data-pedal="right"></button></div>
           <div id="drive-meter"><b>0</b> km/h</div>
           <div><button data-pedal="brake"></button><button data-pedal="gas"></button></div>
+        </div>
+        <button id="street-map" data-ride="map" aria-expanded="false" hidden><canvas width="240" height="240"></canvas></button>
+        <div id="conditions">
+          <button data-ride="climate" id="sky-menu" aria-expanded="false" aria-controls="climate"></button>
+          <button data-ride="beam" id="beam"></button>
+          <button data-ride="reverse" id="reverse" hidden></button>
+          <div id="climate" role="group" hidden></div>
         </div>
         <div id="ride-progress" class="sr" role="status"></div>
         <div id="ride-tray" role="group">

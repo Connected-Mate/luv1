@@ -8,6 +8,7 @@ export function cityPaint(mat,source,world,rotates,lighting){
   mat.onBeforeCompile=(shader,renderer)=>{
     shader.trail=true;
     before.call(source,shader,renderer);
+    if(shader.uniforms.lightsOn)shader.uniforms.lightsOn=world.uniforms.lampOn;
     if(shader.uniforms.studioPanels)shader.uniforms.studioPanels={value:false};
     Object.assign(shader.uniforms,{sun,sunMap,worldOffset,heading,sunProject,sunTexel,worn:{value:Number(rotates)}});
     const vary='varying vec3 rideWorld;\n';

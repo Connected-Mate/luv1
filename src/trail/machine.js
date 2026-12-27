@@ -5,6 +5,7 @@ import {cityPaint} from '../city/varnish.js';
 import {runoff} from '../city/sheen.js';
 import {projection} from './projection.js';
 import {display,updateDisplay,screenFinish} from '../detail/instruments.js';
+import {lamps} from '../detail/lighting.js';
 import {forkAxis,head} from '../detail/steering.js';
 import {monoshock,slidingFork,suspension} from './chassis.js';
 
@@ -34,7 +35,7 @@ export function runningGear(studio,world) {
   for(let i=0;i<2;i++) {
     supports[i].add(rollers[i]);
   }
-  let instrument;
+  let instrument,lastLight;
   function attach(mesh,key=mesh.userData.motion,geometry=mesh.geometry) {
     const hub=hubs[key];
     const spins=key==='frontWheel'||key==='rearWheel';
@@ -108,13 +109,18 @@ export function runningGear(studio,world) {
   }
   const contactPath=world.indoor?null:world.city?runoff(world,solveFrame,supports,radius):launchHistory();
   function move(pose,metres) {
-    if(instrument)updateDisplay(instrument,studio.config.light,pose.kmh??world.track.speedKmh(metres));
+    const light=world.uniforms.lampOn.value;
+    if(light!==lastLight){
+      for(const mat of matList)lamps(mat,light);
+      lastLight=light;
+    }
+    if(instrument)updateDisplay(instrument,light,pose.kmh??world.track.speedKmh(metres));
     fork.move(solveFrame(pose,-metres));
     if(world.city)contactPath.update(pose);
     shock.move();
-    const roll=(world.track.travel(metres)/rollingRadius)%TAU;
-    rollers[0].rotation.z=(pose.frontRoll??roll)-body.rotation.z;
-    rollers[1].rotation.z=(pose.rearRoll??roll)-body.rotation.z-arm.rotation.z;
+    const roll=((pose.roll??world.track.travel(metres))/rollingRadius)%TAU;
+    rollers[0].rotation.z=(pose.manual?roll:pose.frontRoll??roll)-body.rotation.z;
+    rollers[1].rotation.z=(pose.manual?roll:pose.rearRoll??roll)-body.rotation.z-arm.rotation.z;
   }
   function dispose() {
     instrument?.map.dispose();

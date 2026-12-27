@@ -8,6 +8,7 @@ import {Optics} from './optics.js';
 import {rearView} from './mirrors.js';
 import {spray} from './spray.js';
 import {roadSpray} from '../city/sheen.js';
+import {shower,times} from './weather.js';
 import {Drive} from './drive.js';
 import {Director} from './director.js';
 import {Foley} from './foley.js';
@@ -76,6 +77,8 @@ class Ride {
     // the driver recompiles every tree and ground shader for the water.
     for(const light of [key,fill,skyLight])light.layers.enable(REFLECTED);
     this.scene.add(key,key.target,fill,skyLight);
+    this.weather={time:'natural',rain:false,light:!!studio.config.light};
+    this.clock=0;
     this.time=0;this.playing=true;this.speed=1;this.quality=1;
     this.director=new Director(world.city);
     this.foley=new Foley();
@@ -84,8 +87,49 @@ class Ride {
     this.exposure=studio.renderer.toneMappingExposure;
     this.look=new Vector3();
   }
+  skySettings(dt,pose){
+    const u=this.optics.uniforms,w=this.weather;
+    const target=times.indexOf(w.time);
+    const blend=this.lit&&dt?1-Math.exp(-dt*5):1;
+    let pending=false;
+    const approach=(x,y)=>{
+      if(Math.abs(x-y)<.003)return y;
+      pending=true;
+      return mix(x,y,blend);
+    };
+    for(let i=0;i<4;i++)u.hours.value.setComponent(i,approach(u.hours.value.getComponent(i),Number(i+1===target)));
+    const rain=u.rainfall.value=approach(u.rainfall.value,Number(w.rain&&!this.world.indoor));
+    const {x:morning,y:sun,z:sunset,w:night}=u.hours.value;
+    this.fading=pending&&blend<1;
+    this.lit=true;
+    this.clock+=this.playing?dt:0;
+    this.key.intensity=(this.world.indoor?2.15:6.65)*(1-.9*night-.48*sunset-.24*morning+.31*sun)*(1-.74*rain);
+    this.key.color.setRGB(1,.93-.38*sunset-.12*morning,.76-.45*sunset+.24*sun+.24*rain);
+    this.scene.environmentIntensity=(this.world.indoor?.83:.668)*(1-.45*night-.17*sunset);
+    u.indoors.value=Number(!!this.world.indoor);
+    const fields=this.world.uniforms;
+    if(this.world.city){
+      u.urban.value=1;
+      if(night>0){
+        const {x,z,theta}=pose,c=Math.cos(theta),s=Math.sin(theta);
+        const range=p=>(p[0]-x)**2+(p[1]-z)**2;
+        const lamps=this.world.lamps.sort((a,b)=>range(a)-range(b));
+        u.pools.value.forEach((v,i)=>{
+          const dx=lamps[i][0]-x,dz=lamps[i][1]-z;
+          v.set(c*dx-s*dz,s*dx+c*dz);
+        });
+      }
+      fields.twilight.value=night+sunset*.57+morning*.14;
+      fields.rain.value=rain;
+    }
+    fields.lampOn.value=u.headlamp.value=Number(w.light);
+    const direction=pose.yaw+pose.steer;
+    u.beamAxis.value.set(-Math.cos(direction),0,Math.sin(direction));
+  }
   manual(active){
-    this.drive=active?new Drive(this.zone):null;
+    const start=this.zone==='paris'?(this.time?this.world.track.pose(this.time*SPEED):
+      {x:-37.7,z:37,theta:Math.PI/2}):null;
+    this.drive=active?new Drive(this.zone,start):null;
     this.match=null;
     this.playing=true;this.last=undefined;this.speed=active?0:1;
     this.director.switchTo(active?'follow':'film',true);
@@ -228,7 +272,7 @@ class Ride {
     // animation frames. Start the clock when it is on screen so the
     // second frame does not jump half a metre down the track.
     if(first)this.last=Math.max(timestamp,performance.now()-8);
-    if(!held&&!this.suspended && ((this.playing&&(!this.drive||this.drive.active))||this.director.from||this.match))this.studio.request();
+    if(!held&&!this.suspended && ((this.playing&&(!this.drive||this.drive.active||this.optics.uniforms.rainfall.value>0))||this.fading||this.director.from||this.match))this.studio.request();
   }
   capture(output,thumbnail=false) {
     const {canvas}=this.studio;
@@ -253,6 +297,7 @@ class Ride {
       pose={...pose,steer:mix(this.match.steer,pose.steer,blend)};
     }
     const u=this.world.uniforms;
+    this.skySettings(dt,pose);
     this.motion=pose;
     this.spray.shutter.value=this.playing?this.speed:0;
     if(this.world.indoor){
@@ -282,6 +327,11 @@ class Ride {
     this.terrain.reflect(renderer,this.scene,this.camera,canvas.width,canvas.height,this.scenery);
     this.scenery.cull(this.camera);
     this.optics.shoot(renderer,this.scene,this.camera,this.camera.position.distanceTo(this.look),d,this.playing?this.speed:0,this.bike);
+    const rain=this.optics.uniforms.rainfall.value;
+    if(rain>0){
+      this.shower??=shower(this.optics.target.depthTexture);
+      this.shower.draw(this,pose,d,this.clock,rain);
+    }
   }
   dispose(){
     const s=this.studio;
@@ -291,6 +341,7 @@ class Ride {
       s.renderer.shadowMap.needsUpdate=true;
       s.request();
     }
+    this.shower?.dispose();
     this.sky.geometry.dispose();this.sky.material.dispose();
     this.rearView?.dispose();
     this.key.shadow.dispose();this.world.dispose();

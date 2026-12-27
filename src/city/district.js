@@ -28,7 +28,7 @@ export function buildBlocks(signal){
   });
 }
 
-function unpack({plots,meshes},palette){
+function unpack({plots,lamps,meshes},palette){
   const group=new Group();
   for(const data of meshes){
     const g=new BufferGeometry();
@@ -50,14 +50,14 @@ function unpack({plots,meshes},palette){
     mesh.userData=data.userData;
     group.add(mesh);
   }
-  return {group,plots};
+  return {group,plots,lamps};
 }
 
 function release(){this.array=null;}
 
 export async function district(uniforms,packet){
   const palette={stone:masonry(uniforms),clear:shopGlass(uniforms),...canopy(uniforms),...bodywork(uniforms)};
-  const {group,plots}=packet?unpack(packet,palette):(await import('./construction.js')).construction(palette);
+  const {group,plots,lamps}=packet?unpack(packet,palette):(await import('./construction.js')).construction(palette);
   const cull=quarter(group,plots);
   // Only the visibility lists and instance transforms change. The static
   // vertex and index arrays can be dropped once the GPU has its copy.
@@ -66,7 +66,7 @@ export async function district(uniforms,packet){
     g.index.onUpload(release);
     for(const attr of Object.values(g.attributes))attr.onUpload(release);
   }
-  return {group,cull,dispose(){
+  return {group,lamps,cull,dispose(){
     group.traverse(m=>{
       m.geometry?.dispose();
       if(m.isInstancedMesh)m.dispose();

@@ -1,3 +1,4 @@
+import {preferences,weatherPanel,changeWeather,closeWeather,stamp} from './conditions.js';
 import {attachPedals,pedalLabels} from './inputs.js';
 import {RideTransition} from './transition.js';
 import {decimal,t} from '../language.js';
@@ -70,8 +71,10 @@ export class RideUI {
     route(true,!direct && isCockpit(s.detailKey));
     if(!direct&&keyboard)s.canvas.focus({preventScroll:true});
     const url=new URL(location.href);
+    this.weather=preferences(url,s.config.light);
     this.playback=direct?url:null;
     this.bookmarks=new Map();
+    this.positions=new Map();
 
     const zone=url.searchParams.get('zone');
     this.manual=drive||(direct&&url.searchParams.get('drive')==='1');
@@ -92,6 +95,10 @@ export class RideUI {
       this.audio.listen(false);
       old.foley=new Foley();
       this.bookmarks.set(old.zone,old.time);
+      if(old.drive){
+        const {x,z,angle,offset,roll}=old.drive;
+        this.positions.set(old.zone,{x,z,angle,offset,roll});
+      }
       s.deferStudio=true;
       old.dispose();
     }
@@ -105,7 +112,7 @@ export class RideUI {
     else url.searchParams.delete('zone');
     if(this.manual)url.searchParams.set('drive','1');
     url.searchParams.set('lang',document.documentElement.lang);
-    history.replaceState(null,'',url);
+    history.replaceState(null,'',stamp(url,this.weather));
     document.body.classList.add('preparing');
     $('#tooltip').hidden=true;
     this.localise();
@@ -114,7 +121,7 @@ export class RideUI {
       if(token.signal.aborted)return;
       const ride=await makeRide(s,token.signal,scene?.paris||scene?.studioTrack);
       if(!ride || token.signal.aborted)return;
-      s.ride=ride;
+      s.ride=ride;ride.weather=this.weather;
       s.deferStudio=false;
       ride.playing=!this.playback || this.bookmarks.size>0 || !reduced.matches;
       if(this.playback)restoreRide(this.playback,ride);
@@ -122,13 +129,21 @@ export class RideUI {
       if(this.manual){
         const mode=ride.director.mode;
         ride.manual(true);
+        if(this.positions.has(zone))Object.assign(ride.drive,this.positions.get(zone));
         if(mode==='orbit')ride.director.mode=mode;
         else if(mode!=='film')ride.director.switchTo(mode,true);
         if(this.playback?.searchParams.get('paused')==='1')ride.playing=false;
       }
       const meter=$('#drive-meter b');
       meter.textContent='0';
-      ride.reportSpeed=v=>{if(meter.textContent!==String(v))meter.textContent=v;};
+      ride.reportSpeed=v=>{
+        ride.drawMap?.(ride.drive);
+        if(meter.textContent!==String(v))meter.textContent=v;
+        if(ride.drive.blocked&&!ride.drive.warned){
+          this.note(t('Passage bloqué. Utilisez la marche arrière.','Road blocked. Use reverse.'));
+          ride.drive.warned=true;
+        }else if(!ride.drive.blocked)ride.drive.warned=false;
+      };
       if(this.audio){ride.foley=this.audio;this.audio=null;}
       this.transition.present(ride,reduced.matches);
       document.body.classList.remove('preparing');
@@ -143,6 +158,7 @@ export class RideUI {
   exit() {
     this.release();
     document.body.classList.remove('driving');
+    closeWeather();
     this.active?.abort();this.active=null;
     this.audio?.dispose();this.audio=null;
     this.transition.clear();
@@ -195,6 +211,14 @@ export class RideUI {
     $('#ride-zones').setAttribute('aria-busy',String(!ride));
     $('#ride-tray').setAttribute('aria-label',t('Commandes de la balade','Ride controls'));
     if(!ride)return;
+    const plan=$('#street-map');
+    plan.hidden=!(ride.drive&&paris);
+    plan.setAttribute('aria-label',t('Plan du quartier','Neighbourhood map'));
+    if(!plan.hidden){
+      ride.drawMap??=ride.world.track.locator(plan.firstElementChild);
+      ride.drawMap?.(ride.drive);
+    }
+    weatherPanel(ride);
     const hidden=document.body.classList.contains('ride-clean');
     label('#ride-play',ride.playing?t('Pause','Pause'):t('Lecture','Play'),icon(ride.playing?'pause':'play'));
     const speed=decimal(ride.speed)+'×';
@@ -255,6 +279,7 @@ export class RideUI {
   action(type,target) {
     const ride=this.studio.ride;
     if(!this.active)return;
+    if(type!=='climate'&&type!=='setting')closeWeather();
     if(type==='exit'){this.exit();return;}
     if(type==='zone'){
       this.menu(false);
@@ -266,6 +291,13 @@ export class RideUI {
     const open=!$('#ride-cameras').hidden;
     this.menu(false);
     switch(type){
+      case 'map':{
+        const plan=$('#street-map');
+        plan.setAttribute('aria-expanded',plan.getAttribute('aria-expanded')!=='true');
+        return;
+      }
+      case 'climate':case 'setting':case 'beam':case 'reverse':
+        changeWeather(this,ride,type,target);return;
       case 'drive':{
         this.release();
         this.manual=!ride.drive;
@@ -313,6 +345,7 @@ export class RideUI {
     this.studio.request();
   }
   escape() {
+    if(!$('#climate').hidden){closeWeather();return;}
     if(!$('#ride-cameras').hidden) {
       this.menu(false);$('#ride-shot').focus({preventScroll:true});
     } else if(document.body.classList.contains('ride-clean'))this.action('clean');
@@ -327,6 +360,7 @@ export class RideUI {
       else if(name==='keydown' && e.key==='Escape')this.exit();
     },{capture:true,passive:false});
     on('pointerdown',e=>{
+      closeWeather();
       this.menu(false);
       canvas.setPointerCapture(e.pointerId);
       canvas.dataset.cursor='grabbed';
@@ -387,6 +421,14 @@ export class RideUI {
     on('keydown',key);
     // Let a direct link take keyboard shortcuts without stealing initial
     // focus from Safari or painting a focus ring around the entire viewport.
+    window.addEventListener('keydown',e=>{
+      if(!this.studio.ride||e.altKey||e.ctrlKey||e.metaKey||e.repeat||$('#modal').open)return;
+      if(e.key.toLowerCase()==='r'&&this.studio.ride.drive)this.action('reverse');
+      else if(e.key.toLowerCase()==='f')this.action('beam');
+      else if(e.key==='Escape'&&!$('#climate').hidden)closeWeather();
+      else return;
+      e.stopImmediatePropagation();e.preventDefault();
+    },true);
     window.addEventListener('keydown',e=>{
       if(!this.studio.ride || e.target!==document.body || $('#modal').open)return;
       key(e);

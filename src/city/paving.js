@@ -90,7 +90,7 @@ const fragment=light+air+irradiance+pavementInfo+`
   ${markings}
   uniform vec2 axle,screen,wetness;
   uniform vec4 rollLine;
-  uniform float lampOn;
+  uniform float lampOn,rain;
   float glare(vec3 n,vec3 r,float a){
     vec3 halfV=normalize(sun+r);
     float ndh=clamp(dot(n,halfV),0.,1.);
@@ -171,6 +171,7 @@ const fragment=light+air+irradiance+pavementInfo+`
     float basin=.351+.731*(b.r-.5)+.496*(low.b-.5)+.237*(a.b-.5)+.131*(ripple.g-.5);
     basin+=.182*edge+.452*(mix(.621,.699,c)-h)-.112*groundWear+.086*joint;
     basin+=(1.-metal)*(.247*block.b-.107*block.r);
+    basin+=rain*.204;
     float damp=smoothstep(.026,.551,basin);
     float water=smoothstep(.538,.62,basin+.041*aggregate)*(1.-.49*metal);
     // Thin, dark tracks and the disturbed lips of standing water. The

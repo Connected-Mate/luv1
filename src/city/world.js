@@ -3,6 +3,7 @@ import {
   RedFormat,RGBAFormat,Scene,SRGBColorSpace,Vector2,Vector3,Vector4,
 } from 'three';
 import {generated} from '../trail/world.js';
+import {openStreet,streetPose,locator} from './streets.js';
 import {makeCircuit} from './circuit.js';
 import {courses} from './courses.js';
 import {bakeDay,dome,morning,light} from './daylight.js';
@@ -90,13 +91,16 @@ export async function paris(renderer,signal,lugs){
     const [scans,packet,...maps]=await Promise.all([contacts(),buildBlocks(signal),...files.map(load)]);
     if(signal?.aborted)throw signal.reason;
     const track=makeCircuit(scans,lugs);
+    track.clear=openStreet;
+    track.locator=locator;
+    track.streetPose=(x,z,theta)=>streetPose(scans,x,z,theta);
     const profile=new DataTexture(courses(scans),256,256,RGBAFormat);
     profile.wrapS=profile.wrapT=RepeatWrapping;
     profile.minFilter=profile.magFilter=LinearFilter;profile.needsUpdate=true;
     const grain=generated();
     textures.push(profile,grain);
     const uniforms={
-      elapsed:{value:0},profileMap:{value:profile},grainMap:{value:grain},
+      twilight:{value:0},rain:{value:0},freeSpeed:{value:-1},elapsed:{value:0},profileMap:{value:profile},grainMap:{value:grain},
       sun:{value:morning.clone()},sunMap:{value:null},sunProject:{value:new Matrix4()},sunTexel:{value:new Vector2()},
       farSun:{value:null},farShadow:{value:new Matrix4()},
       worldOffset:{value:new Vector2()},heading:{value:new Vector2(1,0)},
@@ -130,7 +134,7 @@ export async function paris(renderer,signal,lugs){
       ride.key.position.copy(uniforms.sun.value).multiplyScalar(5);
       ride.key.position.y+=.6;
     }
-    return {city:true,sky,track,scans,uniforms,light,advance,scenery,terrain,environment,dispose};
+    return {city:true,lamps:town.lamps,sky,track,scans,uniforms,light,advance,scenery,terrain,environment,dispose};
   }catch(e){
     failed=true;
     sky?.geometry.dispose();sky?.material.dispose();town?.dispose();dispose();

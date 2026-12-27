@@ -35,6 +35,7 @@ const vertex=`
   }`;
 
 const shader=wideLight+air+irradiance+`
+  uniform float twilight;
   centroid varying vec4 uvw;
   centroid varying vec3 colour,street,norm,point;
   varying float seed;
@@ -190,6 +191,14 @@ const shader=wideLight+air+irradiance+`
     }
     if(layer==10)inscription(c,uv,uvw.w,power,r,n,amb);
     if(layer>=20&&layer<=24)c=polished(c,r,n,patina,grit,vis,layer,amb);
+    if(twilight>.0){
+      float lit=step(.33,fract(seed*17.67+floor(street.y/3.2)*.409));
+      if(layer==2||layer==9||layer==14){
+        float interior=.24+.8*smoothstep(.03,.69,c.g);
+        c+=vec3(3.26,1.49,.52)*interior*lit*twilight*(.64+.51*seed);
+      }
+      if(layer==19||layer==13||layer==15)c+=vec3(3.34,1.52,.392)*twilight*(.6+albedo);
+    }
     gl_FragColor=vec4(haze(c,point),.0);
   }`;
 export const masonry=uniforms=>new ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:shader,side:DoubleSide});

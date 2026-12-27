@@ -72,6 +72,13 @@
           <div id="drive-meter"><b>0</b> km/h</div>
           <div><button data-pedal="brake"></button><button data-pedal="gas"></button></div>
         </div>
+        <button id="street-map" data-ride="map" aria-expanded="false" hidden><canvas width="240" height="240"></canvas></button>
+        <div id="conditions">
+          <button data-ride="climate" id="sky-menu" aria-expanded="false" aria-controls="climate"></button>
+          <button data-ride="beam" id="beam"></button>
+          <button data-ride="reverse" id="reverse" hidden></button>
+          <div id="climate" role="group" hidden></div>
+        </div>
         <div id="ride-progress" class="sr" role="status"></div>
         <div id="ride-tray" role="group">
           <div id="ride-cameras" role="group" hidden></div>

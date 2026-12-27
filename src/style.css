@@ -898,3 +898,62 @@ dialog hr { border:0; border-top:1px solid var(--fine); margin:18px 0 10px }
   body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) #drive-small {left:calc(50% - 4px)}
   body:not(.immersive,.photo,.riding,.showcase,[data-drawer]) #ride-small {left:calc(50% - 8px)}
 }
+
+/* Ride lighting and weather */
+#conditions {
+  position:absolute;right:var(--edge);top:calc(var(--top) + 66px);
+  display:flex;flex-direction:column;gap:7px;pointer-events:auto;
+}
+#conditions>button,#climate {
+  color:white;background:#101411bd;border:1px solid #ffffff36;
+  -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
+  box-shadow:0 3px 17px #0001
+}
+#conditions>button {
+  width:44px;height:44px;border-radius:50%;display:grid;place-items:center
+}
+#conditions>button:is([aria-expanded=true],[aria-pressed=true]){
+  color:#171915;background:#fff
+}
+#conditions #reverse[aria-pressed=true] {background:#f47a42}
+#conditions .glyph {width:21px;height:21px}
+#climate {
+  position:absolute;right:calc(100% + 9px);top:0;width:206px;
+  max-height:calc(100dvh - var(--top) - 155px);overflow:auto;
+  padding:6px;border-radius:23px;background:#141916e0
+}
+#climate button{
+  display:flex;align-items:center;gap:11px;width:100%;height:42px;padding:0 11px;
+  border-radius:17px;font-size:13px;font-weight:510;color:#fff
+}
+#climate button[aria-pressed=true] {background:#fff;color:#161815}
+#climate button i {margin-left:auto;width:24px;padding:2px;border-radius:10px;background:#ffffff45}
+#climate button i:before {content:'';display:block;width:10px;height:10px;background:#fff;border-radius:50%}
+#climate button[aria-pressed=true] i {background:#171916}
+#climate button[aria-pressed=true] i:before {margin-left:auto}
+:is(.preparing,.ride-clean) #conditions {display:none}
+@media(max-width:680px) and (orientation:portrait){
+  #conditions {top:calc(var(--top) + 108px);right:13px}
+  #climate {max-height:calc(100dvh - var(--top) - 250px)}
+  #conditions>button {width:40px;height:40px}
+}
+@media(max-height:530px) and (orientation:landscape){
+  #conditions {top:calc(var(--top) + 46px);gap:4px;right:max(12px,env(safe-area-inset-right))}
+  #conditions>button {width:36px;height:36px}
+  #climate {width:332px;display:grid;grid-template-columns:1fr 1fr;max-height:calc(100dvh - 106px)}
+  #climate button {font-size:12px;padding:0 6px;gap:5px;height:36px}
+}
+#street-map {
+  position:absolute;pointer-events:auto;top:calc(var(--top) + 66px);left:var(--edge);
+  width:112px;aspect-ratio:1;border-radius:50%;overflow:hidden;
+  box-shadow:0 6px 21px #0003;border:2px solid #ffffff94;opacity:.91
+}
+#street-map canvas {display:block;width:100%;height:100%}
+#street-map[aria-expanded=true] {width:min(222px,48vw,43dvh);opacity:1}
+:is(.preparing,.ride-clean) #street-map {display:none}
+@media(max-width:680px) and (orientation:portrait){
+  #street-map {width:78px;top:calc(var(--top) + 108px);left:13px}
+}
+@media(max-height:530px) and (orientation:landscape){
+  #street-map {top:calc(var(--top) + 46px);width:74px;left:max(12px,env(safe-area-inset-left))}
+}

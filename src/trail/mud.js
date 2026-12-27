@@ -93,6 +93,7 @@ export function clay(mat,source,home,world,rotates) {
   mat.onBeforeCompile=(shader,renderer)=>{
     shader.trail=true;
     before.call(source,shader,renderer);
+    if(shader.uniforms.lightsOn)shader.uniforms.lightsOn=world.uniforms.lampOn;
     if(shader.uniforms.studioPanels)shader.uniforms.studioPanels={value:false};
     Object.assign(shader.uniforms,{
       referencePose:{value:home},earth:maps.soil,speck:maps.grainMap,

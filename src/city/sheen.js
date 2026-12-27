@@ -72,6 +72,19 @@ export function runoff(world,solve,supports,radius){
   u.launchPath={value:map};
   const line=u.rollLine.value;
   function update(pose){
+    u.freeSpeed.value=pose.manual?pose.kmh/3.6:-1;
+    if(pose.manual){
+      for(let w=0;w<2;w++){
+        const {x,z}=supports[w].position;
+        const c=cos(pose.theta),s=sin(pose.theta);
+        const wet=Math.min(1,water(heights,grain,pose.x+c*x+s*z,pose.z-s*x+c*z)+u.rain.value*.58);
+        line.setComponent(w,z);
+        u.wetness.value.setComponent(w,wet);
+        pose[w?'wetRear':'wetFront']=pose[w?'filmRear':'filmFront']=wet;
+      }
+      line.z=pose.steer;line.w=pose.curve;
+      return;
+    }
     const t=u.elapsed.value/60*count,i=floor(t),frac=t-i;
     const c=cos(pose.theta),s=sin(pose.theta);
     for(let w=0;w<2;w++){
@@ -90,7 +103,8 @@ export function runoff(world,solve,supports,radius){
 }
 
 const vertex=light+`
-  uniform float elapsed,lug,shutter;
+  uniform float elapsed,lug,shutter,freeSpeed;
+  uniform vec2 wetness,axle;
   uniform vec2 pixels;
   uniform sampler2D launchPath;
   attribute vec4 seed,jitter;
@@ -112,6 +126,13 @@ const vertex=light+`
     int row=int(rear)*2;
     vec4 route=record(row,elapsed-age);
     vec4 samples=record(row+1,elapsed-age);
+    if(freeSpeed>=0.){
+      float x=mix(axle.x,axle.y,rear)+age*freeSpeed;
+      route.zw=vec2(heading.x,-heading.y);
+      route.xy=worldOffset+route.zw*x;
+      float wet=mix(wetness.x,wetness.y,rear)*smoothstep(.2,2.1,freeSpeed);
+      samples=vec4(.0,wet,freeSpeed,wet);
+    }
     vec2 back=normalize(route.zw),across=vec2(-back.y,back.x);
     mat2 axes=mat2(back,across);
     float width=.042+.013*rear+.003*lug;

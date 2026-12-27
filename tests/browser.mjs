@@ -1054,3 +1054,33 @@ test('Conduite depuis le studio, changement de terrain et retour à la balade',a
   await click('#ride-exit');
   assert.equal(new URL(page.url()).searchParams.has('drive'),false);
 });
+
+test('Paris libre, éclairage, pluie et marche arrière sur téléphone',async t=>{
+  const {page,click}=await visit(t,true);
+  await page.goto(new URL('?mode=ride&lang=fr&drive=1&zone=paris',url).href);
+  await page.waitForSelector('body.driving:not(.preparing) #street-map');
+  await click('#street-map');
+  assert.equal(await page.locator('#street-map').getAttribute('aria-expanded'),'true');
+  await click('#street-map');
+  for(const name of ['dawn','sunny','sunset','night','rain']){
+    await click('#sky-menu');await click('[data-condition='+name+']');
+    assert.equal(await page.locator('[data-condition='+name+']').getAttribute('aria-pressed'),'true');
+  }
+  await click('#beam');
+  assert.equal(await page.locator('#beam').getAttribute('aria-pressed'),'false');
+  await page.keyboard.press('f');await page.keyboard.press('r');
+  assert.equal(await page.locator('#beam').getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('#reverse').getAttribute('aria-pressed'),'true');
+  await page.keyboard.down('ArrowUp');
+  await page.waitForFunction(()=>Number(document.querySelector('#drive-meter b').textContent)>3);
+  await page.keyboard.up('ArrowUp');
+  await click('#sky-menu');await click('[data-condition=reset]');
+  assert.equal(await page.locator('#reverse').getAttribute('aria-pressed'),'false');
+  await click('[data-zone=forest]');
+  await page.waitForSelector('body:not(.preparing) #ride-play');
+  assert.ok(!await page.locator('#street-map').isVisible());
+  assert.equal(new URL(page.url()).searchParams.get('sky'),'night');
+  assert.equal(new URL(page.url()).searchParams.get('rain'),'1');
+  await click('#ride-exit');
+  for(const k of ['sky','rain','lamp'])assert.ok(!new URL(page.url()).searchParams.has(k));
+});

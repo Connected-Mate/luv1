@@ -16,7 +16,7 @@ function bench(b){
   for(let i=0;i<5;i++)b.block(0,.419,.253-i*.091,1.854,.047,.081,0x475845,17);
   for(let i=0;i<3;i++)b.block(0,.547+i*.129,-.174-i*.015,1.857,.109,.064,0x4a5e47,17);
 }
-export function furnishings(group,material){
+export function furnishings(group,material,lamps=[]){
   const b=new Batch(),library=new Library(),rand=random(746);
   b.block(-91.485,.006,51,15.51,.144,26,0xaca38e,3);
   b.block(-89.557,.153,48.91,11.418,.093,21.782,0x555239,21);
@@ -56,6 +56,7 @@ export function furnishings(group,material){
     if(side.width>1.82&&side.kind!=='lane'){
       for(let x=side.from+2.42+rand()*1.851;x<side.to-1.6;x+=15.702+rand()*4.427){
         if(!free(x))continue;
+        lamps.push(side.at(x,side.width-.572));
         library.put(lamp,f,x,.138,side.width-.572,.847,.938,.847);
         blocked.push([x,1.23]);
       }
